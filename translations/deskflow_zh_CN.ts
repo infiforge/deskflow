@@ -575,12 +575,52 @@ Do you want to connect to the server?
         <translation>断开</translation>
     </message>
     <message>
+        <source>&amp;Audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>&lt;p&gt;Failed to connect to the server &apos;%1&apos;.&lt;/p&gt;&lt;p&gt;A Client with your name is already connected to the server.&lt;/p&gt;Please ensure that you&apos;re using a unique name and that only a single instance of the client process is running.&lt;/p&gt;</source>
         <translation>&lt;p&gt;连接到服务器“%1”失败。&lt;/p&gt;&lt;p&gt;一个同名的客户端已连接到服务器。&lt;/p&gt;请确保您使用的名称唯一，且只有一个客户端进程实例在运行。&lt;/p&gt;</translation>
     </message>
     <message>
         <source>View &amp;Help</source>
         <translation type="unfinished">查看帮助(&amp;H)</translation>
+    </message>
+    <message>
+        <source>Enable audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only the focused client</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All connected clients</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mute: off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mute: other apps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mute: output device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mute: output device (macOS)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Control server output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open audio settings</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Invalid Computer Name</source>
@@ -1186,6 +1226,10 @@ Enabling this setting will disable the server config GUI.</source>
         <translation>语言</translation>
     </message>
     <message>
+        <source>App audio (mutes output on macOS)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>TLS Certificate Regenerated</source>
         <translation>TLS 证书已重新生成</translation>
     </message>
@@ -1338,10 +1382,6 @@ Enabling this setting will disable the server config GUI.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Default output device</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Bitrate</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1350,11 +1390,75 @@ Enabling this setting will disable the server config GUI.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Forward audio only from the focused client</source>
+        <source>Audio forwarding requires this build on both the server and the client. System audio capture uses WASAPI loopback on Windows and a PulseAudio or PipeWire monitor on Linux. On macOS, select a virtual loopback input device.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Audio forwarding requires this build on both the server and the client. System audio capture uses WASAPI loopback on Windows and a PulseAudio or PipeWire monitor on Linux. On macOS, select a virtual loopback input device.</source>
+        <source>Streaming mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only the focused client</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All connected clients</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stream volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stream balance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mute server audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>apps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Control server output volume and balance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System balance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On macOS, Apps mutes the output device because no per-app mute API is available.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -615,8 +615,48 @@ Do you want to connect to the server?
         <translation type="unfinished">Desconectar</translation>
     </message>
     <message>
+        <source>&amp;Audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 Connection Error</source>
         <translation>%1 Error de conexión</translation>
+    </message>
+    <message>
+        <source>Enable audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only the focused client</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All connected clients</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mute: off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mute: other apps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mute: output device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mute: output device (macOS)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Control server output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open audio settings</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Invalid Computer Name</source>
@@ -1212,6 +1252,10 @@ Al habilitar esta opción, se deshabilitará la interfaz gráfica de usuario (GU
         <translation type="unfinished">Certificado TLS regenerado</translation>
     </message>
     <message>
+        <source>App audio (mutes output on macOS)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>TLS certificate regenerated successfully.</source>
         <translation type="unfinished">Certificado TLS regenerado exitosamente.</translation>
     </message>
@@ -1336,10 +1380,6 @@ Al habilitar esta opción, se deshabilitará la interfaz gráfica de usuario (GU
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Default output device</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Bitrate</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1348,11 +1388,75 @@ Al habilitar esta opción, se deshabilitará la interfaz gráfica de usuario (GU
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Forward audio only from the focused client</source>
+        <source>Audio forwarding requires this build on both the server and the client. System audio capture uses WASAPI loopback on Windows and a PulseAudio or PipeWire monitor on Linux. On macOS, select a virtual loopback input device.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Audio forwarding requires this build on both the server and the client. System audio capture uses WASAPI loopback on Windows and a PulseAudio or PipeWire monitor on Linux. On macOS, select a virtual loopback input device.</source>
+        <source>Streaming mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only the focused client</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All connected clients</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stream volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stream balance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mute server audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>apps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Control server output volume and balance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System balance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On macOS, Apps mutes the output device because no per-app mute API is available.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
