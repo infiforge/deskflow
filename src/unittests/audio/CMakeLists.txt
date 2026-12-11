@@ -9,6 +9,13 @@ create_test(
 )
 
 create_test(
+  NAME AudioDeviceMatchTests
+  DEPENDS audio
+  SOURCE AudioDeviceMatchTests.cpp
+  WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/audio"
+)
+
+create_test(
   NAME AudioStateStoreTests
   DEPENDS audio
   SOURCE AudioStateStoreTests.cpp

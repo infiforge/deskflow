@@ -5,6 +5,7 @@
  */
 
 #include "AudioCapture.h"
+#include "AudioDeviceMatch.h"
 #include "AudioTypes.h"
 
 #include "base/Log.h"
@@ -21,20 +22,19 @@ namespace deskflow::audio {
 
 namespace {
 
-//! Qt Multimedia does not expose loopback capture directly, but PipeWire and
-//! virtual audio drivers expose their monitor devices as ordinary inputs.
-bool isLoopbackDeviceName(const QString &name)
+//! Describe a device the way the user sees it in the system sound settings.
+QString deviceLabel(const QAudioDevice &device)
 {
-  const auto value = name.toLower();
-  return value.contains(QStringLiteral("monitor")) || value.contains(QStringLiteral("loopback")) ||
-         value.contains(QStringLiteral("blackhole")) || value.contains(QStringLiteral("virtual")) ||
-         value.contains(QStringLiteral("stereo mix")) || value.contains(QStringLiteral("what u hear"));
+  auto description = device.description();
+  if (description.isEmpty()) {
+    description = QString::fromLocal8Bit(device.id().constData());
+  }
+  return description;
 }
 
-QAudioDevice selectInputDevice(const Config &config, bool &found)
+QAudioDevice selectInputDevice(const Config &config, const QList<QAudioDevice> &inputs, bool &found)
 {
   found = true;
-  const auto inputs = QMediaDevices::audioInputs();
 
   auto idString = [](const QAudioDevice &device) {
     return QString::fromLocal8Bit(device.id().constData());
@@ -77,7 +77,7 @@ QAudioDevice selectInputDevice(const Config &config, bool &found)
   case CaptureSource::SystemAudio:
   case CaptureSource::Auto:
     for (const auto &device : inputs) {
-      if (isLoopbackDeviceName(idString(device)) || isLoopbackDeviceName(device.description())) {
+      if (looksLikeLoopbackDevice(idString(device)) || looksLikeLoopbackDevice(device.description())) {
         return device;
       }
     }
@@ -87,6 +87,36 @@ QAudioDevice selectInputDevice(const Config &config, bool &found)
 
   found = false;
   return {};
+}
+
+//! Explain why system audio capture cannot start yet. Logged once per distinct
+//! device set so a missing loopback device does not flood the log while the
+//! retry loop runs.
+void logCaptureDiagnostics(const Config &config, const QList<QAudioDevice> &inputs)
+{
+  if (config.captureSource == CaptureSource::Microphone || config.captureSource == CaptureSource::Device) {
+    return;
+  }
+
+  QStringList names;
+  names.reserve(inputs.size());
+  for (const auto &device : inputs) {
+    names.append(deviceLabel(device));
+  }
+
+  static thread_local QString lastSignature;
+  const QString signature = names.join(QLatin1Char('\n'));
+  if (signature == lastSignature) {
+    return;
+  }
+  lastSignature = signature;
+
+  LOG_WARN("no system audio capture device is available; %s", qPrintable(systemAudioSetupHint()));
+  if (names.isEmpty()) {
+    LOG_INFO("no audio input devices are present");
+  } else {
+    LOG_INFO("available audio input devices: %s", qPrintable(names.join(QStringLiteral(", "))));
+  }
 }
 
 class QtAudioCapture final : public QObject, public AudioCapture
@@ -184,16 +214,16 @@ private:
 
 std::unique_ptr<AudioCapture> detail::createQtCapture(const Config &config)
 {
+  const auto inputs = QMediaDevices::audioInputs();
+
   bool found = false;
-  const QAudioDevice device = selectInputDevice(config, found);
+  const QAudioDevice device = selectInputDevice(config, inputs, found);
   if (!found || device.isNull()) {
+    logCaptureDiagnostics(config, inputs);
     return nullptr;
   }
 
-  QString description = device.description();
-  if (description.isEmpty()) {
-    description = QString::fromLocal8Bit(device.id().constData());
-  }
+  QString description = deviceLabel(device);
   if (description.isEmpty()) {
     description = QStringLiteral("default input");
   }

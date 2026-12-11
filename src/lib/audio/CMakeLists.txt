@@ -25,8 +25,10 @@ add_library(${lib_name} STATIC
   AudioCaptureFactory.cpp
   AudioCapturePulse.cpp
   AudioCaptureQt.cpp
+  AudioDeviceMatch.cpp
   AudioBuffer.h
   AudioCapture.h
+  AudioDeviceMatch.h
   AudioPcmMixer.cpp
   AudioPcmMixer.h
   AudioReceiver.cpp

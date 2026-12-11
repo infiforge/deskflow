@@ -40,8 +40,9 @@ public:
  *
  * - Windows: WASAPI loopback for system audio, Qt Multimedia for input.
  * - Linux: PulseAudio/PipeWire monitor for system audio, Qt Multimedia for input.
- * - macOS and other platforms: Qt Multimedia, with automatic selection of a
- *   loopback-style virtual device when one is present.
+ * - macOS: Qt Multimedia, with automatic selection of a loopback-style virtual
+ *   device such as BlackHole or Soundflower. macOS exposes no built-in loopback
+ *   capture, so system audio requires one of those devices to be installed.
  */
 std::unique_ptr<AudioCapture> createAudioCapture(const Config &config);
 

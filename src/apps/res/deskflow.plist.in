@@ -45,6 +45,11 @@
 	<key>com.apple.security.networking.local</key>
 	<true/>
 
+	<!-- Audio capture. macOS denies access to every input device, including
+	     loopback devices such as BlackHole, when this key is missing. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Deskflow captures audio from the selected input or loopback device so it can be forwarded to another computer in your Deskflow layout.</string>
+
 	<!-- Accessibility Entitlements -->
 	<key>com.apple.security.accessibility</key>
 	<array>

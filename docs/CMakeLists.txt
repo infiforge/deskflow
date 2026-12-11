@@ -14,6 +14,7 @@ add_custom_target(docs ALL
     Security.md
     HelpMain.md
     Configuration.md
+    AudioForwarding.md
     Issues.md
 )
 
@@ -22,6 +23,7 @@ install(
     Readme.md
     HelpMain.md
     Configuration.md
+    AudioForwarding.md
     Issues.md
     Security.md
   DESTINATION ${CMAKE_INSTALL_DOCDIR}

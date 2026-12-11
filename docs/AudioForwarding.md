@@ -1,0 +1,135 @@
+# Audio forwarding
+
+Deskflow can forward the audio a client is playing to the server, so sound from
+one computer comes out of the speakers of another. Audio travels from the client
+to the server over the same encrypted connection as the mouse and keyboard; no
+extra port is opened.
+
+The client captures PCM audio from a capture source, encodes it with Opus, and
+sends one packet every 20 ms. The server decodes the packets and plays them on
+its selected output device.
+
+## Capture sources
+
+The `audio/source` setting selects what the client captures.
+
+| Value | Captures | Notes |
+|-------|----------|-------|
+| `auto` | System audio using the best available backend | Default. |
+| `system` | The output of the client computer | Needs a loopback source; see the platform sections. |
+| `mic` (`microphone`) | The default input device | Useful for voice, not for music from the machine. |
+| `device` | The input device named in `audio/captureDevice` | Matches by device description or system id. |
+
+Each platform provides system audio differently.
+
+| Platform | System audio source | Needs extra software |
+|----------|---------------------|----------------------|
+| Linux | PipeWire or PulseAudio monitor of an output | No |
+| Windows | WASAPI loopback of the active render device | No |
+| macOS | A virtual loopback device | Yes, such as BlackHole |
+
+### Linux
+
+PipeWire and PulseAudio expose the monitor of every output device as an input
+device. Deskflow selects the first device whose name contains `monitor`. To see
+the available sinks and their monitors, run:
+
+```bash
+pactl list short sinks
+```
+
+An output must be active before its monitor produces audio.
+
+### Windows
+
+Deskflow captures WASAPI loopback from the default render device, so no extra
+software is needed while speakers, headphones, or an HDMI output are active.
+
+A desktop computer without an internal speaker has no render device when
+nothing is plugged in. Windows then reports every endpoint as unplugged or not
+present, and there is nothing to capture. Plug in an output device, or install a
+virtual device such as [VB-CABLE](https://vb-audio.com/Cable/), set it as the
+default output, and select real speakers as the listening device.
+
+To list the endpoint state, run this in PowerShell:
+
+```powershell
+Get-PnpDevice -Class AudioEndpoint | Select-Object FriendlyName, Status
+```
+
+### macOS
+
+macOS has no built-in loopback device. Install a virtual loopback driver such as
+[BlackHole](https://existential.audio/blackhole/) before using system audio
+capture. The 2-channel build is enough.
+
+1. Install BlackHole and restart the audio devices by logging out and back in.
+2. Open **Audio MIDI Setup**, click **+**, and choose **Create Multi-Output
+   Device**.
+3. Tick BlackHole 2ch and the speakers or headphones you listen on.
+4. Set the new Multi-Output Device as the sound output.
+
+Routing through a Multi-Output Device sends the same audio to BlackHole and to
+your speakers, so you still hear it locally while Deskflow captures it.
+Selecting BlackHole alone as the output also works, but then the Mac is silent.
+
+Deskflow finds the device automatically because its name contains `blackhole`.
+The first capture also triggers a microphone permission prompt, which you must
+allow. The permission covers every input device, including virtual ones. If you
+denied it earlier, re-enable Deskflow under **System Settings → Privacy &
+Security → Microphone**.
+
+Running the app from a terminal attributes the permission request to the
+terminal, not to Deskflow. Allow the terminal, or run the signed app bundle.
+
+Building from source also needs libopus, which Homebrew provides with
+`brew install opus`.
+
+## Verify capture
+
+The client logs the device it selected:
+
+```
+audio capture started using input device "BlackHole 2ch"
+```
+
+The server logs the client it is forwarding to:
+
+```
+start audio forwarding to "client-name"
+```
+
+When no loopback device exists, the client logs the reason and the available
+input devices, then retries every two seconds. Audio starts on its own once a
+device appears; you do not need to restart Deskflow.
+
+## Settings
+
+| Setting | Default | Effect |
+|---------|---------|--------|
+| `audio/enabled` | `true` | Turns audio forwarding on or off. |
+| `audio/source` | `auto` | Capture source, as described above. |
+| `audio/captureDevice` | empty | Device name or id used by `device`. |
+| `audio/playbackDevice` | empty | Output device on the server. Empty uses the default. |
+| `audio/bitrate` | `64000` | Opus bitrate in bits per second. |
+| `audio/followFocus` | `true` | When true, only the focused client forwards audio. |
+| `audio/muteMode` | `off` | `apps` mutes other server apps; `output` mutes the server output device. |
+| `audio/streamVolume` | `100` | Gain applied to forwarded audio, 0-100. |
+| `audio/streamBalance` | `0` | Stereo balance of forwarded audio, -100 to 100. |
+| `audio/controlSystemOutput` | `false` | Lets the server volume keys change the system output. |
+| `audio/systemVolume` | `100` | System output volume on the server, 0-100. |
+| `audio/systemBalance` | `0` | System output balance on the server, -100 to 100. |
+
+The `DESKFLOW_AUDIO_*` environment variables override the settings file for a
+single run.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---------|-------|-----|
+| `no system audio capture device is available` | No loopback source exists | Follow the platform section above, then wait two seconds. |
+| Client connects but the server is silent | Server output device is muted or wrong | Check `audio/playbackDevice` and the server volume. |
+| Audio stops when the pointer returns to the server | `audio/followFocus` is `true` | Set it to `false` to forward from every client. |
+| Silence on macOS although BlackHole is installed | BlackHole is not in the output path | Set the Multi-Output Device as the sound output. |
+| No endpoints on a Windows desktop | No speaker, headphones, or HDMI connected | Plug in a device, or install VB-CABLE. |
+| The client exits while retrying with no audio device | A long retry period can end the process on Windows | Start Deskflow again after connecting a device. |

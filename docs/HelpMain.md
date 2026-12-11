@@ -6,6 +6,7 @@ Welcome to the Deskflow Help!
 
 ## User Guides
 * [Configuration] - Configuration files
+* [Audio Forwarding] - Capture and forward audio between computers
 * [Raising Issues] - What to do if you have found an issue.
 * [Security Policy] - Our policy around security related topics
 
@@ -19,6 +20,7 @@ Welcome to the Deskflow Help!
 * Start a [new discussion](https://github.com/deskflow/deskflow/discussions) on our GitHub project.
 
 [Configuration]:Configuration.md
+[Audio Forwarding]:AudioForwarding.md
 [Raising Issues]:Issues.md
 [Security Policy]:Security.md
 
