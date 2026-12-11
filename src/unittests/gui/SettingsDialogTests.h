@@ -17,6 +17,9 @@ private Q_SLOTS:
   void audioTabExists();
   void audioSettingsRoundTrip();
   void audioControlsFollowEnableState();
+  void audioControlsLoadAndSave();
+  void audioResetRestoresDefaults();
+  void audioModifiedIsDetected();
 
 private:
   inline static const QString m_settingsPath = QStringLiteral("tmp/test/audio-gui");

@@ -45,6 +45,25 @@ bool environmentString(const char *name, QString &value)
   return true;
 }
 
+int boundedInt(const QVariant &value, int fallback, int min, int max)
+{
+  bool ok = false;
+  const int raw = value.toInt(&ok);
+  if (!ok || raw < min || raw > max) {
+    return fallback;
+  }
+  return raw;
+}
+
+int boundedEnvInt(const char *name, int fallback, int min, int max)
+{
+  int raw = fallback;
+  if (!environmentInt(name, raw)) {
+    return fallback;
+  }
+  return qBound(min, raw, max);
+}
+
 } // namespace
 
 QString captureSourceToString(CaptureSource source)
@@ -81,6 +100,34 @@ bool captureSourceFromString(const QString &text, CaptureSource &source)
   return true;
 }
 
+QString muteModeToString(MuteMode mode)
+{
+  switch (mode) {
+  case MuteMode::Off:
+    return QStringLiteral("off");
+  case MuteMode::Apps:
+    return QStringLiteral("apps");
+  case MuteMode::Output:
+    return QStringLiteral("output");
+  }
+  return QStringLiteral("off");
+}
+
+bool muteModeFromString(const QString &text, MuteMode &mode)
+{
+  const auto value = text.trimmed().toLower();
+  if (value == QStringLiteral("off")) {
+    mode = MuteMode::Off;
+  } else if (value == QStringLiteral("apps")) {
+    mode = MuteMode::Apps;
+  } else if (value == QStringLiteral("output")) {
+    mode = MuteMode::Output;
+  } else {
+    return false;
+  }
+  return true;
+}
+
 Config defaultConfig()
 {
   return Config{};
@@ -101,6 +148,19 @@ void applyEnvironment(Config &config)
       config.captureSource = parsed;
     }
   }
+
+  QString muteMode;
+  if (environmentString("DESKFLOW_AUDIO_MUTE_MODE", muteMode)) {
+    MuteMode parsed;
+    if (muteModeFromString(muteMode, parsed)) {
+      config.muteMode = parsed;
+    }
+  }
+  config.streamVolume = boundedEnvInt("DESKFLOW_AUDIO_STREAM_VOLUME", config.streamVolume, 0, 100);
+  config.streamBalance = boundedEnvInt("DESKFLOW_AUDIO_STREAM_BALANCE", config.streamBalance, -100, 100);
+  environmentBool("DESKFLOW_AUDIO_CONTROL_SYSTEM_OUTPUT", config.controlSystemOutput);
+  config.systemVolume = boundedEnvInt("DESKFLOW_AUDIO_SYSTEM_VOLUME", config.systemVolume, 0, 100);
+  config.systemBalance = boundedEnvInt("DESKFLOW_AUDIO_SYSTEM_BALANCE", config.systemBalance, -100, 100);
 }
 
 Config loadConfig()
@@ -112,6 +172,24 @@ Config loadConfig()
   config.bitrate = Settings::value(Settings::Audio::Bitrate).toInt();
   config.captureDevice = Settings::value(Settings::Audio::CaptureDevice).toString();
   config.playbackDevice = Settings::value(Settings::Audio::PlaybackDevice).toString();
+
+  MuteMode muteMode;
+  if (muteModeFromString(Settings::value(Settings::Audio::MuteMode).toString(), muteMode)) {
+    config.muteMode = muteMode;
+  }
+  config.streamVolume = boundedInt(
+      Settings::value(Settings::Audio::StreamVolume), config.streamVolume, 0, 100
+  );
+  config.streamBalance = boundedInt(
+      Settings::value(Settings::Audio::StreamBalance), config.streamBalance, -100, 100
+  );
+  config.controlSystemOutput = Settings::value(Settings::Audio::ControlSystemOutput).toBool();
+  config.systemVolume = boundedInt(
+      Settings::value(Settings::Audio::SystemVolume), config.systemVolume, 0, 100
+  );
+  config.systemBalance = boundedInt(
+      Settings::value(Settings::Audio::SystemBalance), config.systemBalance, -100, 100
+  );
 
   CaptureSource parsed;
   if (captureSourceFromString(Settings::value(Settings::Audio::Source).toString(), parsed)) {

@@ -17,4 +17,9 @@ private Q_SLOTS:
   void parsesCaptureSources();
   void environmentOverridesDefaults();
   void invalidEnvironmentSourceIsIgnored();
+  void defaultsIncludeControls();
+  void parsesMuteModes();
+  void readsNewSettings();
+  void readsNewEnvironmentOverrides();
+  void clampsInvalidControlValues();
 };

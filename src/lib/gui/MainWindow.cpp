@@ -32,6 +32,8 @@
 #include "net/FingerprintDatabase.h"
 #include "widgets/StatusBar.h"
 
+#include <QAction>
+#include <QActionGroup>
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -50,6 +52,7 @@
 #include <QScreen>
 #include <QScrollBar>
 #include <QSignalBlocker>
+#include <QTimer>
 
 #include <memory>
 
@@ -75,6 +78,15 @@ MainWindow::MainWindow()
       m_actionMinimize{new QAction(this)},
       m_actionQuit{new QAction(this)},
       m_actionTrayQuit{new QAction(this)},
+      m_actionAudioEnabled{new QAction(this)},
+      m_actionAudioFocusedOnly{new QAction(this)},
+      m_actionAudioAllClients{new QAction(this)},
+      m_actionAudioMuteOff{new QAction(this)},
+      m_actionAudioMuteApps{new QAction(this)},
+      m_actionAudioMuteOutput{new QAction(this)},
+      m_actionAudioControlSystemOutput{new QAction(this)},
+      m_actionAudioSettings{new QAction(this)},
+      m_restartTimer{new QTimer(this)},
       m_actionRestore{new QAction(this)},
       m_actionSettings{new QAction(this)},
       m_actionStartCore{new QAction(this)},
@@ -106,6 +118,33 @@ MainWindow::MainWindow()
 
   m_actionTrayQuit->setIcon(QIcon::fromTheme("application-exit"));
   m_actionTrayQuit->setMenuRole(QAction::NoRole);
+
+  m_restartTimer->setSingleShot(true);
+  m_restartTimer->setInterval(300);
+  connect(m_restartTimer, &QTimer::timeout, this, [this]() {
+    if (m_coreProcess.isStarted()) {
+      m_coreProcess.restart();
+    }
+  });
+
+  m_actionAudioEnabled->setCheckable(true);
+  m_actionAudioControlSystemOutput->setCheckable(true);
+  for (auto *action :
+       {m_actionAudioFocusedOnly, m_actionAudioAllClients, m_actionAudioMuteOff, m_actionAudioMuteApps,
+        m_actionAudioMuteOutput}) {
+    action->setCheckable(true);
+  }
+
+  auto *focusGroup = new QActionGroup(this);
+  focusGroup->setExclusive(true);
+  focusGroup->addAction(m_actionAudioFocusedOnly);
+  focusGroup->addAction(m_actionAudioAllClients);
+
+  auto *muteGroup = new QActionGroup(this);
+  muteGroup->setExclusive(true);
+  muteGroup->addAction(m_actionAudioMuteOff);
+  muteGroup->addAction(m_actionAudioMuteApps);
+  muteGroup->addAction(m_actionAudioMuteOutput);
 
   m_actionSettings->setIcon(QIcon::fromTheme(QStringLiteral("configure")));
   m_actionSettings->setMenuRole(QAction::PreferencesRole);
@@ -270,6 +309,15 @@ void MainWindow::connectSlots()
   connect(m_actionStopCore, &QAction::triggered, this, &MainWindow::stopCore);
   connect(m_actionShowHelp, &QAction::triggered, this, &MainWindow::showHelpViewer);
 
+  connect(m_actionAudioEnabled, &QAction::triggered, this, &MainWindow::toggleAudioEnabled);
+  connect(m_actionAudioFocusedOnly, &QAction::triggered, this, [this]() { setAudioFollowFocus(true); });
+  connect(m_actionAudioAllClients, &QAction::triggered, this, [this]() { setAudioFollowFocus(false); });
+  connect(m_actionAudioMuteOff, &QAction::triggered, this, [this]() { setAudioMuteMode(QStringLiteral("off")); });
+  connect(m_actionAudioMuteApps, &QAction::triggered, this, [this]() { setAudioMuteMode(QStringLiteral("apps")); });
+  connect(m_actionAudioMuteOutput, &QAction::triggered, this, [this]() { setAudioMuteMode(QStringLiteral("output")); });
+  connect(m_actionAudioControlSystemOutput, &QAction::triggered, this, &MainWindow::toggleAudioControlSystemOutput);
+  connect(m_actionAudioSettings, &QAction::triggered, this, &MainWindow::openSettings);
+
   // Mac os tray will only show a menu
   if (!deskflow::platform::isMac())
     connect(m_trayIcon, &QSystemTrayIcon::activated, this, &MainWindow::trayIconActivated);
@@ -346,6 +394,12 @@ void MainWindow::settingsChanged(const QString &key)
 {
   if (key == Settings::Log::Level) {
     m_coreProcess.applyLogLevel();
+    return;
+  }
+
+  if (key.startsWith(QStringLiteral("audio/"))) {
+    updateAudioTrayState();
+    scheduleCoreRestart();
     return;
   }
 
@@ -486,10 +540,7 @@ void MainWindow::openSettings()
     disconnect(&dialog, &SettingsDialog::requestRemoveAllSettings, nullptr, nullptr);
 
     applyConfig();
-
-    if (m_coreProcess.isStarted()) {
-      m_coreProcess.restart();
-    }
+    scheduleCoreRestart();
   }
 }
 
@@ -689,6 +740,52 @@ void MainWindow::createMenuBar()
   setMenuBar(menuBar);
 }
 
+void MainWindow::scheduleCoreRestart()
+{
+  if (!m_coreProcess.isStarted()) {
+    return;
+  }
+  m_restartTimer->start();
+}
+
+void MainWindow::updateAudioTrayState()
+{
+  const bool enabled = Settings::value(Settings::Audio::Enabled).toBool();
+  const bool followFocus = Settings::value(Settings::Audio::FollowFocus).toBool();
+  MuteMode mode = MuteMode::Off;
+  deskflow::audio::muteModeFromString(Settings::value(Settings::Audio::MuteMode).toString(), mode);
+
+  m_actionAudioEnabled->setChecked(enabled);
+  m_actionAudioFocusedOnly->setChecked(followFocus);
+  m_actionAudioAllClients->setChecked(!followFocus);
+  m_actionAudioMuteOff->setChecked(mode == MuteMode::Off);
+  m_actionAudioMuteApps->setChecked(mode == MuteMode::Apps);
+  m_actionAudioMuteOutput->setChecked(mode == MuteMode::Output);
+  m_actionAudioControlSystemOutput->setChecked(Settings::value(Settings::Audio::ControlSystemOutput).toBool());
+}
+
+void MainWindow::toggleAudioEnabled()
+{
+  Settings::setValue(Settings::Audio::Enabled, !Settings::value(Settings::Audio::Enabled).toBool());
+}
+
+void MainWindow::setAudioFollowFocus(bool focusedOnly)
+{
+  Settings::setValue(Settings::Audio::FollowFocus, focusedOnly);
+}
+
+void MainWindow::setAudioMuteMode(const QString &mode)
+{
+  Settings::setValue(Settings::Audio::MuteMode, mode);
+}
+
+void MainWindow::toggleAudioControlSystemOutput()
+{
+  Settings::setValue(
+      Settings::Audio::ControlSystemOutput, !Settings::value(Settings::Audio::ControlSystemOutput).toBool()
+  );
+}
+
 void MainWindow::setupTrayIcon()
 {
   auto trayMenu = new QMenu(this);
@@ -697,6 +794,22 @@ void MainWindow::setupTrayIcon()
   );
   trayMenu->insertSeparator(m_actionMinimize);
   trayMenu->insertSeparator(m_actionTrayQuit);
+
+  m_menuTrayAudio = trayMenu->addMenu(tr("&Audio"));
+  m_menuTrayAudio->addAction(m_actionAudioEnabled);
+  m_menuTrayAudio->addSeparator();
+  m_menuTrayAudio->addAction(m_actionAudioFocusedOnly);
+  m_menuTrayAudio->addAction(m_actionAudioAllClients);
+  m_menuTrayAudio->addSeparator();
+  m_menuTrayAudio->addAction(m_actionAudioMuteOff);
+  m_menuTrayAudio->addAction(m_actionAudioMuteApps);
+  m_menuTrayAudio->addAction(m_actionAudioMuteOutput);
+  m_menuTrayAudio->addSeparator();
+  m_menuTrayAudio->addAction(m_actionAudioControlSystemOutput);
+  m_menuTrayAudio->addSeparator();
+  m_menuTrayAudio->addAction(m_actionAudioSettings);
+  updateAudioTrayState();
+
   m_trayIcon->setContextMenu(trayMenu);
 
   setTrayIcon();
@@ -1099,6 +1212,21 @@ void MainWindow::updateText()
   m_actionAbout->setText(tr("About %1...").arg(kAppName));
 
   m_actionShowHelp->setText(tr("View &Help"));
+
+  if (m_menuTrayAudio != nullptr) {
+    m_menuTrayAudio->setTitle(tr("&Audio"));
+  }
+  m_actionAudioEnabled->setText(tr("Enable audio"));
+  m_actionAudioFocusedOnly->setText(tr("Only the focused client"));
+  m_actionAudioAllClients->setText(tr("All connected clients"));
+  m_actionAudioMuteOff->setText(tr("Mute: off"));
+  m_actionAudioMuteApps->setText(tr("Mute: other apps"));
+  m_actionAudioMuteOutput->setText(tr("Mute: output device"));
+#ifdef Q_OS_MACOS
+  m_actionAudioMuteApps->setText(tr("Mute: output device (macOS)"));
+#endif
+  m_actionAudioControlSystemOutput->setText(tr("Control server output"));
+  m_actionAudioSettings->setText(tr("Open audio settings"));
 
   //: start / restart core shortcut
   m_actionStartCore->setShortcut(QKeySequence(tr("Ctrl+S")));

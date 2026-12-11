@@ -99,13 +99,24 @@ void AudioSink::stop()
   m_ioDevice = nullptr;
 }
 
+void AudioSink::setMix(int volume, int balance)
+{
+  m_mixer.setVolume(volume);
+  m_mixer.setBalance(balance);
+}
+
 void AudioSink::write(const QByteArray &pcm)
 {
   if (m_ioDevice == nullptr || pcm.isEmpty()) {
     return;
   }
 
-  m_ioDevice->write(pcm.constData(), pcm.size());
+  QByteArray mixed(pcm);
+  m_mixer.mix(
+      reinterpret_cast<int16_t *>(mixed.data()),
+      mixed.size() / static_cast<int>(sizeof(int16_t))
+  );
+  m_ioDevice->write(mixed.constData(), mixed.size());
 }
 
 } // namespace deskflow::audio

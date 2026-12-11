@@ -19,6 +19,20 @@ enum class CaptureSource
   Device       //!< Capture a named input device.
 };
 
+//! What to mute on the server when forwarded audio arrives.
+enum class MuteMode
+{
+  Off,   //!< Leave server audio untouched.
+  Apps,  //!< Mute other server apps, keeping forwarded audio audible.
+  Output //!< Mute the selected playback device, including forwarded audio.
+};
+
+//! Return the stable settings string for a mute mode.
+QString muteModeToString(MuteMode mode);
+
+//! Parse a mute mode string. Returns false for unknown values.
+bool muteModeFromString(const QString &text, MuteMode &mode);
+
 //! User-configurable audio forwarding behaviour.
 struct Config
 {
@@ -42,6 +56,24 @@ struct Config
   //! connected client forwards audio and the server plays the most recent
   //! packets it receives.
   bool followFocus = true;
+
+  //! What to mute on the server when forwarded audio arrives.
+  MuteMode muteMode = MuteMode::Off;
+
+  //! Gain applied to the forwarded PCM stream, 0-100.
+  int streamVolume = 100;
+
+  //! Stereo balance applied to the forwarded PCM stream, -100 to 100.
+  int streamBalance = 0;
+
+  //! Allow system volume/balance keys to change the server output device.
+  bool controlSystemOutput = false;
+
+  //! System output volume on the server, 0-100.
+  int systemVolume = 100;
+
+  //! System output balance on the server, -100 to 100.
+  int systemBalance = 0;
 };
 
 //! Return the stable settings string for a capture source.

@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "AudioPcmMixer.h"
 #include "AudioTypes.h"
 
 #include <QAudioFormat>
@@ -34,6 +35,9 @@ public:
   //! Stop playback and discard buffered audio.
   void stop();
 
+  //! Set the gain applied to every frame before it reaches the playback device.
+  void setMix(int volume, int balance);
+
   //! Queue one decoded PCM frame for playback.
   void write(const QByteArray &pcm);
 
@@ -41,6 +45,7 @@ private:
   QAudioFormat m_format;
   QAudioSink *m_sink = nullptr;
   QIODevice *m_ioDevice = nullptr;
+  AudioPcmMixer m_mixer;
 };
 
 } // namespace deskflow::audio

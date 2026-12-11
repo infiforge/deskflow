@@ -6,6 +6,15 @@ set(lib_name audio)
 if(WIN32)
   set(PLATFORM_CODE
     AudioCaptureWin.cpp
+    SystemAudioControlWin.cpp
+  )
+elseif(APPLE)
+  set(PLATFORM_CODE
+    SystemAudioControlMac.cpp
+  )
+else()
+  set(PLATFORM_CODE
+    SystemAudioControlLinux.cpp
   )
 endif()
 
@@ -18,13 +27,20 @@ add_library(${lib_name} STATIC
   AudioCaptureQt.cpp
   AudioBuffer.h
   AudioCapture.h
+  AudioPcmMixer.cpp
+  AudioPcmMixer.h
   AudioReceiver.cpp
   AudioReceiver.h
   AudioSender.cpp
   AudioSender.h
+  AudioStateStore.cpp
+  AudioStateStore.h
   AudioSink.cpp
   AudioSink.h
   AudioTypes.h
+  SystemAudioControl.cpp
+  SystemAudioControl.h
+  SystemAudioControlPlatform.h
   OpusCodec.cpp
   OpusCodec.h
 )
@@ -45,4 +61,9 @@ target_include_directories(${lib_name} PRIVATE ${OPUS_INCLUDE_DIRS})
 if(WIN32)
   # version.lib is needed by arch.lib (through base) for runtime version checks.
   target_link_libraries(${lib_name} PUBLIC ole32 uuid version)
+elseif(APPLE)
+  target_link_libraries(${lib_name} PUBLIC
+    "-framework CoreAudio"
+    "-framework CoreFoundation"
+  )
 endif()

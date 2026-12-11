@@ -10,6 +10,7 @@
 
 #include "audio/AudioConfig.h"
 #include "audio/AudioReceiver.h"
+#include "audio/SystemAudioControl.h"
 #include "base/Event.h"
 #include "base/Stopwatch.h"
 #include "common/NetworkProtocol.h"
@@ -189,6 +190,9 @@ public:
 
   //! Open the playback device and start decoding incoming audio packets.
   void startAudioReceiver();
+
+  //! Stop audio playback and restore any system audio changes.
+  void stopAudioReceiver();
 
   //@}
   //! @name accessors
@@ -415,6 +419,7 @@ private:
   IEventQueue *m_events = nullptr;
   deskflow::audio::Config m_audioConfig;
   std::unique_ptr<deskflow::audio::AudioReceiver> m_audioReceiver;
+  std::unique_ptr<deskflow::audio::SystemAudioControl> m_audioControl;
   bool m_audioReceiverFailed = false;
   std::string m_audioSource;
   size_t m_maximumClipboardSize = INT_MAX;

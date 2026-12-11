@@ -358,6 +358,15 @@ QVariant Settings::defaultValue(const QString &key)
   if (key == Audio::Bitrate)
     return 64000;
 
+  if (key == Audio::MuteMode)
+    return QStringLiteral("off");
+
+  if (key == Audio::StreamVolume || key == Audio::SystemVolume)
+    return 100;
+
+  if (key == Audio::StreamBalance || key == Audio::SystemBalance)
+    return 0;
+
   if (key == Core::Port)
     return 24800;
 

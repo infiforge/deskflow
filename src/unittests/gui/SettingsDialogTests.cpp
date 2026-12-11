@@ -16,8 +16,10 @@
 #include <QDir>
 #include <QFile>
 #include <QGroupBox>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QSpinBox>
 #include <QTabWidget>
 
@@ -45,9 +47,18 @@ void SettingsDialogTests::audioTabExists()
   QVERIFY(dialog.findChild<QGroupBox *>(QStringLiteral("groupAudio")) != nullptr);
   QVERIFY(dialog.findChild<QComboBox *>(QStringLiteral("comboAudioSource")) != nullptr);
   QVERIFY(dialog.findChild<QLineEdit *>(QStringLiteral("lineAudioCaptureDevice")) != nullptr);
-  QVERIFY(dialog.findChild<QLineEdit *>(QStringLiteral("lineAudioPlaybackDevice")) != nullptr);
+  QVERIFY(dialog.findChild<QComboBox *>(QStringLiteral("comboAudioPlaybackDevice")) != nullptr);
   QVERIFY(dialog.findChild<QSpinBox *>(QStringLiteral("sbAudioBitrate")) != nullptr);
-  QVERIFY(dialog.findChild<QCheckBox *>(QStringLiteral("cbAudioFollowFocus")) != nullptr);
+  QVERIFY(dialog.findChild<QGroupBox *>(QStringLiteral("groupAudioStreaming")) != nullptr);
+  QVERIFY(dialog.findChild<QRadioButton *>(QStringLiteral("rbAudioFocusedOnly")) != nullptr);
+  QVERIFY(dialog.findChild<QRadioButton *>(QStringLiteral("rbAudioAllClients")) != nullptr);
+  QVERIFY(dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamVolume")) != nullptr);
+  QVERIFY(dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamBalance")) != nullptr);
+  QVERIFY(dialog.findChild<QComboBox *>(QStringLiteral("comboMuteMode")) != nullptr);
+  QVERIFY(dialog.findChild<QCheckBox *>(QStringLiteral("cbControlSystemOutput")) != nullptr);
+  QVERIFY(dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemVolume")) != nullptr);
+  QVERIFY(dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemBalance")) != nullptr);
+  QVERIFY(dialog.findChild<QLabel *>(QStringLiteral("lblAudioMacNote")) != nullptr);
 }
 
 void SettingsDialogTests::audioSettingsRoundTrip()
@@ -58,6 +69,12 @@ void SettingsDialogTests::audioSettingsRoundTrip()
   Settings::setValue(Settings::Audio::PlaybackDevice, QStringLiteral("Speakers"));
   Settings::setValue(Settings::Audio::Bitrate, 96000);
   Settings::setValue(Settings::Audio::FollowFocus, false);
+  Settings::setValue(Settings::Audio::MuteMode, QStringLiteral("apps"));
+  Settings::setValue(Settings::Audio::StreamVolume, 80);
+  Settings::setValue(Settings::Audio::StreamBalance, -25);
+  Settings::setValue(Settings::Audio::ControlSystemOutput, true);
+  Settings::setValue(Settings::Audio::SystemVolume, 60);
+  Settings::setValue(Settings::Audio::SystemBalance, -20);
 
   ServerConfig config;
   SettingsDialog dialog(nullptr, config);
@@ -65,24 +82,48 @@ void SettingsDialogTests::audioSettingsRoundTrip()
   auto *group = dialog.findChild<QGroupBox *>(QStringLiteral("groupAudio"));
   auto *source = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioSource"));
   auto *capture = dialog.findChild<QLineEdit *>(QStringLiteral("lineAudioCaptureDevice"));
-  auto *playback = dialog.findChild<QLineEdit *>(QStringLiteral("lineAudioPlaybackDevice"));
+  auto *playback = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioPlaybackDevice"));
   auto *bitrate = dialog.findChild<QSpinBox *>(QStringLiteral("sbAudioBitrate"));
-  auto *follow = dialog.findChild<QCheckBox *>(QStringLiteral("cbAudioFollowFocus"));
-  QVERIFY(group && source && capture && playback && bitrate && follow);
+  auto *focused = dialog.findChild<QRadioButton *>(QStringLiteral("rbAudioFocusedOnly"));
+  auto *allClients = dialog.findChild<QRadioButton *>(QStringLiteral("rbAudioAllClients"));
+  auto *streamVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamVolume"));
+  auto *streamBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamBalance"));
+  auto *muteMode = dialog.findChild<QComboBox *>(QStringLiteral("comboMuteMode"));
+  auto *controlSystemOutput = dialog.findChild<QCheckBox *>(QStringLiteral("cbControlSystemOutput"));
+  auto *systemVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemVolume"));
+  auto *systemBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemBalance"));
+  QVERIFY(
+      group && source && capture && playback && bitrate && focused && allClients && streamVolume && streamBalance &&
+      muteMode && controlSystemOutput && systemVolume && systemBalance
+  );
 
   QVERIFY(group->isChecked());
   QCOMPARE(source->currentData().toString(), QStringLiteral("device"));
   QCOMPARE(capture->text(), QStringLiteral("Loopback"));
-  QCOMPARE(playback->text(), QStringLiteral("Speakers"));
+  QCOMPARE(playback->currentText(), QStringLiteral("Speakers"));
   QCOMPARE(bitrate->value(), 96000);
-  QVERIFY(!follow->isChecked());
+  QVERIFY(!focused->isChecked());
+  QVERIFY(allClients->isChecked());
+  QCOMPARE(streamVolume->value(), 80);
+  QCOMPARE(streamBalance->value(), -25);
+  QCOMPARE(muteMode->currentData().toString(), QStringLiteral("apps"));
+  QVERIFY(controlSystemOutput->isChecked());
+  QVERIFY(systemVolume->isEnabled());
+  QCOMPARE(systemVolume->value(), 60);
+  QCOMPARE(systemBalance->value(), -20);
 
   group->setChecked(false);
   source->setCurrentIndex(0);
   capture->clear();
-  playback->setText(QStringLiteral("Headphones"));
+  playback->setCurrentText(QStringLiteral("Headphones"));
   bitrate->setValue(48000);
-  follow->setChecked(true);
+  focused->setChecked(true);
+  streamVolume->setValue(70);
+  streamBalance->setValue(10);
+  muteMode->setCurrentIndex(muteMode->findData(QStringLiteral("off")));
+  controlSystemOutput->setChecked(false);
+  systemVolume->setValue(40);
+  systemBalance->setValue(15);
 
   auto *buttons = dialog.findChild<QDialogButtonBox *>();
   QVERIFY(buttons != nullptr);
@@ -97,30 +138,247 @@ void SettingsDialogTests::audioSettingsRoundTrip()
   QCOMPARE(Settings::value(Settings::Audio::PlaybackDevice).toString(), QStringLiteral("Headphones"));
   QCOMPARE(Settings::value(Settings::Audio::Bitrate).toInt(), 48000);
   QVERIFY(Settings::value(Settings::Audio::FollowFocus).toBool());
+  QCOMPARE(Settings::value(Settings::Audio::MuteMode).toString(), QStringLiteral("off"));
+  QCOMPARE(Settings::value(Settings::Audio::StreamVolume).toInt(), 70);
+  QCOMPARE(Settings::value(Settings::Audio::StreamBalance).toInt(), 10);
+  QVERIFY(!Settings::value(Settings::Audio::ControlSystemOutput).toBool());
+  QCOMPARE(Settings::value(Settings::Audio::SystemVolume).toInt(), 40);
+  QCOMPARE(Settings::value(Settings::Audio::SystemBalance).toInt(), 15);
 }
 
 void SettingsDialogTests::audioControlsFollowEnableState()
 {
   Settings::setValue(Settings::Audio::Enabled, true);
+  Settings::setValue(Settings::Audio::ControlSystemOutput, true);
 
   ServerConfig config;
   SettingsDialog dialog(nullptr, config);
 
   auto *group = dialog.findChild<QGroupBox *>(QStringLiteral("groupAudio"));
   auto *source = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioSource"));
+  auto *playback = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioPlaybackDevice"));
   auto *bitrate = dialog.findChild<QSpinBox *>(QStringLiteral("sbAudioBitrate"));
-  QVERIFY(group && source && bitrate);
+  auto *streaming = dialog.findChild<QGroupBox *>(QStringLiteral("groupAudioStreaming"));
+  auto *streamVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamVolume"));
+  auto *streamBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamBalance"));
+  auto *muteMode = dialog.findChild<QComboBox *>(QStringLiteral("comboMuteMode"));
+  auto *controlSystemOutput = dialog.findChild<QCheckBox *>(QStringLiteral("cbControlSystemOutput"));
+  auto *systemVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemVolume"));
+  auto *systemBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemBalance"));
+  QVERIFY(
+      group && source && playback && bitrate && streaming && streamVolume && streamBalance && muteMode &&
+      controlSystemOutput && systemVolume && systemBalance
+  );
 
   QVERIFY(source->isEnabled());
+  QVERIFY(playback->isEnabled());
   QVERIFY(bitrate->isEnabled());
+  QVERIFY(streaming->isEnabled());
+  QVERIFY(streamVolume->isEnabled());
+  QVERIFY(streamBalance->isEnabled());
+  QVERIFY(muteMode->isEnabled());
+  QVERIFY(controlSystemOutput->isEnabled());
+  QVERIFY(systemVolume->isEnabled());
+  QVERIFY(systemBalance->isEnabled());
 
   group->setChecked(false);
   QVERIFY(!source->isEnabled());
+  QVERIFY(!playback->isEnabled());
   QVERIFY(!bitrate->isEnabled());
+  QVERIFY(!streaming->isEnabled());
+  QVERIFY(!streamVolume->isEnabled());
+  QVERIFY(!streamBalance->isEnabled());
+  QVERIFY(!muteMode->isEnabled());
+  QVERIFY(!controlSystemOutput->isEnabled());
+  QVERIFY(!systemVolume->isEnabled());
+  QVERIFY(!systemBalance->isEnabled());
 
   group->setChecked(true);
   QVERIFY(source->isEnabled());
+  QVERIFY(playback->isEnabled());
   QVERIFY(bitrate->isEnabled());
+  QVERIFY(streaming->isEnabled());
+  QVERIFY(streamVolume->isEnabled());
+  QVERIFY(streamBalance->isEnabled());
+  QVERIFY(muteMode->isEnabled());
+  QVERIFY(controlSystemOutput->isEnabled());
+  QVERIFY(systemVolume->isEnabled());
+  QVERIFY(systemBalance->isEnabled());
+
+  controlSystemOutput->setChecked(false);
+  QVERIFY(source->isEnabled());
+  QVERIFY(!systemVolume->isEnabled());
+  QVERIFY(!systemBalance->isEnabled());
+}
+
+void SettingsDialogTests::audioControlsLoadAndSave()
+{
+  Settings::setValue(Settings::Audio::Enabled, true);
+  Settings::setValue(Settings::Audio::PlaybackDevice, QStringLiteral("Built-in Output"));
+  Settings::setValue(Settings::Audio::FollowFocus, true);
+  Settings::setValue(Settings::Audio::MuteMode, QStringLiteral("output"));
+  Settings::setValue(Settings::Audio::StreamVolume, 65);
+  Settings::setValue(Settings::Audio::StreamBalance, -30);
+  Settings::setValue(Settings::Audio::ControlSystemOutput, true);
+  Settings::setValue(Settings::Audio::SystemVolume, 55);
+  Settings::setValue(Settings::Audio::SystemBalance, 25);
+
+  ServerConfig config;
+  SettingsDialog dialog(nullptr, config);
+
+  auto *playback = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioPlaybackDevice"));
+  auto *focused = dialog.findChild<QRadioButton *>(QStringLiteral("rbAudioFocusedOnly"));
+  auto *allClients = dialog.findChild<QRadioButton *>(QStringLiteral("rbAudioAllClients"));
+  auto *muteMode = dialog.findChild<QComboBox *>(QStringLiteral("comboMuteMode"));
+  auto *streamVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamVolume"));
+  auto *streamBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamBalance"));
+  auto *controlSystemOutput = dialog.findChild<QCheckBox *>(QStringLiteral("cbControlSystemOutput"));
+  auto *systemVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemVolume"));
+  auto *systemBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemBalance"));
+  QVERIFY(
+      playback && focused && allClients && muteMode && streamVolume && streamBalance && controlSystemOutput &&
+      systemVolume && systemBalance
+  );
+
+  QCOMPARE(playback->currentText(), QStringLiteral("Built-in Output"));
+  QVERIFY(focused->isChecked());
+  QVERIFY(!allClients->isChecked());
+  QCOMPARE(muteMode->currentData().toString(), QStringLiteral("output"));
+  QCOMPARE(streamVolume->value(), 65);
+  QCOMPARE(streamBalance->value(), -30);
+  QVERIFY(controlSystemOutput->isChecked());
+  QCOMPARE(systemVolume->value(), 55);
+  QCOMPARE(systemBalance->value(), 25);
+
+  playback->setCurrentText(QStringLiteral("USB Headset"));
+  allClients->setChecked(true);
+  muteMode->setCurrentIndex(muteMode->findData(QStringLiteral("apps")));
+  streamVolume->setValue(45);
+  streamBalance->setValue(20);
+  controlSystemOutput->setChecked(false);
+  systemVolume->setValue(35);
+  systemBalance->setValue(-10);
+
+  auto *buttons = dialog.findChild<QDialogButtonBox *>();
+  QVERIFY(buttons != nullptr);
+  auto *save = buttons->button(QDialogButtonBox::Save);
+  QVERIFY(save != nullptr);
+  QVERIFY(save->isEnabled());
+  save->click();
+
+  QCOMPARE(Settings::value(Settings::Audio::PlaybackDevice).toString(), QStringLiteral("USB Headset"));
+  QVERIFY(!Settings::value(Settings::Audio::FollowFocus).toBool());
+  QCOMPARE(Settings::value(Settings::Audio::MuteMode).toString(), QStringLiteral("apps"));
+  QCOMPARE(Settings::value(Settings::Audio::StreamVolume).toInt(), 45);
+  QCOMPARE(Settings::value(Settings::Audio::StreamBalance).toInt(), 20);
+  QVERIFY(!Settings::value(Settings::Audio::ControlSystemOutput).toBool());
+  QCOMPARE(Settings::value(Settings::Audio::SystemVolume).toInt(), 35);
+  QCOMPARE(Settings::value(Settings::Audio::SystemBalance).toInt(), -10);
+}
+
+void SettingsDialogTests::audioResetRestoresDefaults()
+{
+  Settings::setValue(Settings::Audio::PlaybackDevice, QStringLiteral("Custom Device"));
+  Settings::setValue(Settings::Audio::FollowFocus, false);
+  Settings::setValue(Settings::Audio::MuteMode, QStringLiteral("output"));
+  Settings::setValue(Settings::Audio::StreamVolume, 42);
+  Settings::setValue(Settings::Audio::StreamBalance, -42);
+  Settings::setValue(Settings::Audio::ControlSystemOutput, true);
+  Settings::setValue(Settings::Audio::SystemVolume, 24);
+  Settings::setValue(Settings::Audio::SystemBalance, 42);
+
+  ServerConfig config;
+  SettingsDialog dialog(nullptr, config);
+
+  auto *playback = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioPlaybackDevice"));
+  auto *focused = dialog.findChild<QRadioButton *>(QStringLiteral("rbAudioFocusedOnly"));
+  auto *allClients = dialog.findChild<QRadioButton *>(QStringLiteral("rbAudioAllClients"));
+  auto *muteMode = dialog.findChild<QComboBox *>(QStringLiteral("comboMuteMode"));
+  auto *streamVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamVolume"));
+  auto *streamBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamBalance"));
+  auto *controlSystemOutput = dialog.findChild<QCheckBox *>(QStringLiteral("cbControlSystemOutput"));
+  auto *systemVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemVolume"));
+  auto *systemBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemBalance"));
+  QVERIFY(
+      playback && focused && allClients && muteMode && streamVolume && streamBalance && controlSystemOutput &&
+      systemVolume && systemBalance
+  );
+
+  auto *buttons = dialog.findChild<QDialogButtonBox *>();
+  QVERIFY(buttons != nullptr);
+  auto *restoreDefaults = buttons->button(QDialogButtonBox::RestoreDefaults);
+  QVERIFY(restoreDefaults != nullptr);
+  QVERIFY(restoreDefaults->isEnabled());
+  restoreDefaults->click();
+
+  QCOMPARE(playback->currentText(), Settings::defaultValue(Settings::Audio::PlaybackDevice).toString());
+  QCOMPARE(focused->isChecked(), Settings::defaultValue(Settings::Audio::FollowFocus).toBool());
+  QCOMPARE(allClients->isChecked(), !Settings::defaultValue(Settings::Audio::FollowFocus).toBool());
+  QCOMPARE(muteMode->currentData().toString(), Settings::defaultValue(Settings::Audio::MuteMode).toString());
+  QCOMPARE(streamVolume->value(), Settings::defaultValue(Settings::Audio::StreamVolume).toInt());
+  QCOMPARE(streamBalance->value(), Settings::defaultValue(Settings::Audio::StreamBalance).toInt());
+  QCOMPARE(controlSystemOutput->isChecked(), Settings::defaultValue(Settings::Audio::ControlSystemOutput).toBool());
+  QCOMPARE(systemVolume->value(), Settings::defaultValue(Settings::Audio::SystemVolume).toInt());
+  QCOMPARE(systemBalance->value(), Settings::defaultValue(Settings::Audio::SystemBalance).toInt());
+}
+
+void SettingsDialogTests::audioModifiedIsDetected()
+{
+  Settings::setValue(Settings::Audio::Enabled, true);
+  Settings::setValue(Settings::Audio::MuteMode, QStringLiteral("off"));
+  Settings::setValue(Settings::Audio::StreamVolume, 100);
+  Settings::setValue(Settings::Audio::StreamBalance, 0);
+  Settings::setValue(Settings::Audio::ControlSystemOutput, false);
+  Settings::setValue(Settings::Audio::SystemVolume, 100);
+  Settings::setValue(Settings::Audio::SystemBalance, 0);
+
+  ServerConfig config;
+  SettingsDialog dialog(nullptr, config);
+
+  auto *muteMode = dialog.findChild<QComboBox *>(QStringLiteral("comboMuteMode"));
+  auto *streamVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamVolume"));
+  auto *streamBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamBalance"));
+  auto *controlSystemOutput = dialog.findChild<QCheckBox *>(QStringLiteral("cbControlSystemOutput"));
+  auto *systemVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemVolume"));
+  auto *systemBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemBalance"));
+  QVERIFY(muteMode && streamVolume && streamBalance && controlSystemOutput && systemVolume && systemBalance);
+
+  auto *buttons = dialog.findChild<QDialogButtonBox *>();
+  QVERIFY(buttons != nullptr);
+  auto *save = buttons->button(QDialogButtonBox::Save);
+  QVERIFY(save != nullptr);
+  QVERIFY(!save->isEnabled());
+
+  const int originalMuteIndex = muteMode->currentIndex();
+  muteMode->setCurrentIndex((originalMuteIndex + 1) % muteMode->count());
+  QVERIFY(save->isEnabled());
+  muteMode->setCurrentIndex(originalMuteIndex);
+  QVERIFY(!save->isEnabled());
+
+  streamVolume->setValue(99);
+  QVERIFY(save->isEnabled());
+  streamVolume->setValue(100);
+  QVERIFY(!save->isEnabled());
+
+  streamBalance->setValue(1);
+  QVERIFY(save->isEnabled());
+  streamBalance->setValue(0);
+  QVERIFY(!save->isEnabled());
+
+  controlSystemOutput->setChecked(true);
+  QVERIFY(save->isEnabled());
+  controlSystemOutput->setChecked(false);
+  QVERIFY(!save->isEnabled());
+
+  systemVolume->setValue(99);
+  QVERIFY(save->isEnabled());
+  systemVolume->setValue(100);
+  QVERIFY(!save->isEnabled());
+
+  systemBalance->setValue(1);
+  QVERIFY(save->isEnabled());
+  systemBalance->setValue(0);
+  QVERIFY(!save->isEnabled());
 }
 
 QTEST_MAIN(SettingsDialogTests)

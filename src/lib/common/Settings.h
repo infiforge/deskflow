@@ -55,6 +55,12 @@ public:
     inline static const auto PlaybackDevice = QStringLiteral("audio/playbackDevice");
     inline static const auto Bitrate = QStringLiteral("audio/bitrate");
     inline static const auto FollowFocus = QStringLiteral("audio/followFocus");
+    inline static const auto MuteMode = QStringLiteral("audio/muteMode");
+    inline static const auto StreamVolume = QStringLiteral("audio/streamVolume");
+    inline static const auto StreamBalance = QStringLiteral("audio/streamBalance");
+    inline static const auto ControlSystemOutput = QStringLiteral("audio/controlSystemOutput");
+    inline static const auto SystemVolume = QStringLiteral("audio/systemVolume");
+    inline static const auto SystemBalance = QStringLiteral("audio/systemBalance");
   };
   struct Core
   {
@@ -290,6 +296,12 @@ private:
     , Audio::PlaybackDevice
     , Audio::Bitrate
     , Audio::FollowFocus
+    , Audio::MuteMode
+    , Audio::StreamVolume
+    , Audio::StreamBalance
+    , Audio::ControlSystemOutput
+    , Audio::SystemVolume
+    , Audio::SystemBalance
     , Client::DynamicConnectionRetry
     , Client::InvertYScroll
     , Client::InvertXScroll
@@ -357,7 +369,8 @@ private:
 
   // When checking the default values this list contains the ones that default to false.
   inline static const QStringList m_defaultFalseValues = {
-      Gui::Autohide
+      Audio::ControlSystemOutput
+    , Gui::Autohide
     , Gui::AutoStartCore
     , Gui::ShownFirstConnectedMessage
     , Gui::ShownServerFirstStartMessage

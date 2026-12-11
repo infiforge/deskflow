@@ -54,6 +54,8 @@ Server::Server(ServerConfig &config, PrimaryClient *primaryClient, deskflow::Com
   assert(m_computer != nullptr);
 
   m_audioConfig = deskflow::audio::loadConfig();
+  m_audioControl = std::make_unique<deskflow::audio::SystemAudioControl>();
+  m_audioControl->recover();
 
   std::string primaryName = getName(primaryClient);
 
@@ -155,7 +157,7 @@ Server::Server(ServerConfig &config, PrimaryClient *primaryClient, deskflow::Com
 Server::~Server()
 {
   if (m_audioReceiver != nullptr) {
-    m_audioReceiver->stop();
+    stopAudioReceiver();
   }
 
   // remove event handlers and timers
@@ -501,7 +503,7 @@ void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool for
       // Stop audio from the computer we just left.
       m_active->audioStop();
       if (m_audioReceiver != nullptr) {
-        m_audioReceiver->stop();
+        stopAudioReceiver();
       }
     }
 
@@ -1501,6 +1503,30 @@ void Server::startAudioReceiver()
   } else if (!m_audioReceiverFailed) {
     LOG_WARN("audio forwarding is enabled but no playback device could be opened");
     m_audioReceiverFailed = true;
+    return;
+  }
+
+  if (m_audioControl == nullptr) {
+    return;
+  }
+
+  if (m_audioConfig.controlSystemOutput) {
+    m_audioControl->applyOutput(
+        m_audioConfig.systemVolume, m_audioConfig.systemBalance, m_audioConfig.playbackDevice
+    );
+  }
+  if (m_audioConfig.muteMode != deskflow::audio::MuteMode::Off) {
+    m_audioControl->applyMute(m_audioConfig.muteMode, m_audioConfig.playbackDevice);
+  }
+}
+
+void Server::stopAudioReceiver()
+{
+  if (m_audioReceiver != nullptr) {
+    m_audioReceiver->stop();
+  }
+  if (m_audioControl != nullptr) {
+    m_audioControl->restore();
   }
 }
 
@@ -2115,7 +2141,7 @@ void Server::forceLeaveClient(const BaseClientProxy *client)
     if (m_audioConfig.enabled && m_audioConfig.followFocus) {
       m_active->audioStop();
       if (m_audioReceiver != nullptr) {
-        m_audioReceiver->stop();
+        stopAudioReceiver();
       }
     }
     m_active = m_primaryClient;

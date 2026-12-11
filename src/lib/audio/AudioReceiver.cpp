@@ -47,6 +47,7 @@ public:
     if (m_sink == nullptr) {
       m_sink = std::make_unique<AudioSink>();
     }
+    m_sink->setMix(config.streamVolume, config.streamBalance);
     if (!m_sink->start(config.playbackDevice)) {
       return false;
     }

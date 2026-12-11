@@ -15,6 +15,7 @@
 #include <QSystemTrayIcon>
 #include <QUrl>
 
+#include "audio/AudioConfig.h"
 #include "VersionChecker.h"
 #include "config/ServerConfig.h"
 #include "gui/core/CoreProcess.h"
@@ -26,8 +27,10 @@
 #endif
 
 class QAction;
+class QActionGroup;
 class QMenu;
 class QLocalServer;
+class QTimer;
 
 class DeskflowApplication;
 class LogDock;
@@ -46,6 +49,7 @@ class MainWindow : public QMainWindow
   using ConnectionState = deskflow::core::ConnectionState;
   using CoreMode = Settings::CoreMode;
   using CoreProcess = deskflow::gui::CoreProcess;
+  using MuteMode = deskflow::audio::MuteMode;
   using NetworkMonitor = deskflow::gui::NetworkMonitor;
   using ProcessState = deskflow::core::ProcessState;
 
@@ -102,6 +106,12 @@ private:
   void stopCore();
   bool saveServerConfig();
   void resetCore();
+  void scheduleCoreRestart();
+  void updateAudioTrayState();
+  void toggleAudioEnabled();
+  void setAudioFollowFocus(bool focusedOnly);
+  void setAudioMuteMode(const QString &mode);
+  void toggleAudioControlSystemOutput();
 
   void showMyFingerprint();
   void updateSecurityIcon(bool visible);
@@ -202,6 +212,18 @@ private:
   QAction *m_actionRestartCore = nullptr;
   QAction *m_actionStopCore = nullptr;
   QAction *m_actionShowHelp = nullptr;
+
+  // Tray Audio menu
+  QMenu *m_menuTrayAudio = nullptr;
+  QAction *m_actionAudioEnabled = nullptr;
+  QAction *m_actionAudioFocusedOnly = nullptr;
+  QAction *m_actionAudioAllClients = nullptr;
+  QAction *m_actionAudioMuteOff = nullptr;
+  QAction *m_actionAudioMuteApps = nullptr;
+  QAction *m_actionAudioMuteOutput = nullptr;
+  QAction *m_actionAudioControlSystemOutput = nullptr;
+  QAction *m_actionAudioSettings = nullptr;
+  QTimer *m_restartTimer = nullptr;
 
   // Network monitoring
   NetworkMonitor *m_networkMonitor = nullptr;
