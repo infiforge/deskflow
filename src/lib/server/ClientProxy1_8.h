@@ -18,6 +18,8 @@ public:
   void keyRepeat(KeyID, KeyModifierMask, int32_t count, KeyButton, const std::string &) override;
   void audioStart() override;
   void audioStop() override;
+  void audioPolicyResponse(bool accepted, uint32_t revision) override;
+  void sendAudioPolicy(uint32_t flags, uint32_t revision) override;
 
 protected:
   bool parseMessage(const uint8_t *code) override;

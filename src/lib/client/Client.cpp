@@ -9,6 +9,7 @@
 #include "client/Client.h"
 
 #include "audio/AudioTypes.h"
+#include "audio/SystemAudioControl.h"
 #include "arch/Arch.h"
 #include "base/IEventQueue.h"
 #include "base/Log.h"
@@ -78,6 +79,7 @@ Client::Client(
 
 Client::~Client()
 {
+  setAudioOutputMuted(false);
   stopAudio();
   m_events->removeHandler(EventTypes::ComputerSuspend, getEventTarget());
   m_events->removeHandler(EventTypes::ComputerResume, getEventTarget());
@@ -102,12 +104,75 @@ void Client::startAudio()
         std::make_unique<deskflow::audio::AudioSender>(m_events, getEventTarget(), m_audioConfig, nullptr);
   }
   m_audioSender->start();
+  m_audioRouting = true;
+  updateAudioOutputMute();
 }
 
 void Client::stopAudio()
 {
   if (m_audioSender != nullptr) {
     m_audioSender->stop();
+  }
+  m_audioRouting = false;
+  updateAudioOutputMute();
+}
+
+void Client::handleAudioPolicy(uint32_t flags, uint32_t revision)
+{
+  const bool accepted = m_audioConfig.allowServerControl;
+  if (accepted) {
+    m_audioConfig.enabled = (flags & 0x1u) != 0;
+    m_audioConfig.followFocus = (flags & 0x2u) != 0;
+    m_audioConfig.muteWhenNotRouting = (flags & 0x4u) != 0;
+    LOG_INFO(
+        "audio policy from server: enabled=%d, followFocus=%d, muteWhenNotRouting=%d (revision %u)",
+        static_cast<int>(m_audioConfig.enabled), static_cast<int>(m_audioConfig.followFocus),
+        static_cast<int>(m_audioConfig.muteWhenNotRouting), revision
+    );
+
+    if (!m_audioConfig.enabled) {
+      stopAudio();
+    }
+    updateAudioOutputMute();
+  } else {
+    LOG_INFO("audio policy from server declined: server audio control is disabled on this client");
+  }
+
+  if (m_stream != nullptr) {
+    ProtocolUtil::writef(m_stream, kMsgCAudioPolicy, accepted ? 1 : 0, revision);
+  }
+}
+
+void Client::updateAudioOutputMute()
+{
+  // Only mute while this client is connected and is not the audio source. A
+  // disconnect has to leave the user's own audio audible.
+  const bool shouldMute =
+      m_audioConfig.muteWhenNotRouting && !m_audioRouting && m_active && m_stream != nullptr;
+  setAudioOutputMuted(shouldMute);
+}
+
+void Client::setAudioOutputMuted(bool muted)
+{
+  if (muted == m_audioOutputMuted) {
+    return;
+  }
+
+  if (m_audioControl == nullptr) {
+    m_audioControl = std::make_unique<deskflow::audio::SystemAudioControl>();
+  }
+
+  const auto mode = muted ? deskflow::audio::MuteMode::Output : deskflow::audio::MuteMode::Off;
+  if (!m_audioControl->applyMute(mode, m_audioConfig.playbackDevice)) {
+    LOG_WARN("could not %s this computer's audio output", muted ? "mute" : "restore");
+    return;
+  }
+
+  m_audioOutputMuted = muted;
+  if (muted) {
+    LOG_INFO("muted this computer's audio output while it is not forwarding audio");
+  } else {
+    LOG_INFO("restored this computer's audio output");
   }
 }
 

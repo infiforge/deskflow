@@ -11,6 +11,10 @@
 #include "deskflow/IClient.h"
 
 #include "audio/AudioSender.h"
+
+namespace deskflow::audio {
+class SystemAudioControl;
+}
 #include "base/Event.h"
 #include "base/EventTypes.h"
 #include "common/Enums.h"
@@ -140,6 +144,15 @@ public:
   //! Stop forwarding local audio to the server.
   void stopAudio();
 
+  //! Apply the audio policy sent by the server and answer it.
+  /*!
+  Applies the server policy when server audio control is enabled in the client
+  settings, then replies with the accepted flag and the same revision. A client
+  with server control disabled replies that it declined and keeps its own
+  settings.
+  */
+  void handleAudioPolicy(uint32_t flags, uint32_t revision);
+
   //@}
   //! @name accessors
   //@{
@@ -246,7 +259,15 @@ private:
   std::string m_dataClipboard[kClipboardEnd];
   IEventQueue *m_events = nullptr;
   std::unique_ptr<deskflow::audio::AudioSender> m_audioSender;
+  //! Mute or restore this computer's own audio output.
+  void setAudioOutputMuted(bool muted);
+  //! Recompute whether this computer's output should be muted.
+  void updateAudioOutputMute();
+
+  std::unique_ptr<deskflow::audio::SystemAudioControl> m_audioControl;
   deskflow::audio::Config m_audioConfig;
+  bool m_audioRouting = false;
+  bool m_audioOutputMuted = false;
   bool m_useSecureNetwork = false;
   bool m_enableClipboard = true;
   bool m_relativeMouseMoves = false;

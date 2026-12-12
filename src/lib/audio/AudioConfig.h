@@ -57,6 +57,15 @@ struct Config
   //! packets it receives.
   bool followFocus = true;
 
+  //! Client only: mute this computer's audio output while it is not forwarding
+  //! audio to the server, so audio is not heard twice. The server can override
+  //! this through the audio policy.
+  bool muteWhenNotRouting = false;
+
+  //! Client only: accept the audio policy sent by the server. When false, the
+  //! client keeps its own settings and tells the server it declined.
+  bool allowServerControl = true;
+
   //! What to mute on the server when forwarded audio arrives.
   MuteMode muteMode = MuteMode::Off;
 

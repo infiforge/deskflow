@@ -55,6 +55,8 @@ public:
     inline static const auto PlaybackDevice = QStringLiteral("audio/playbackDevice");
     inline static const auto Bitrate = QStringLiteral("audio/bitrate");
     inline static const auto FollowFocus = QStringLiteral("audio/followFocus");
+    inline static const auto MuteWhenNotRouting = QStringLiteral("audio/muteWhenNotRouting");
+    inline static const auto AllowServerControl = QStringLiteral("audio/allowServerControl");
     inline static const auto MuteMode = QStringLiteral("audio/muteMode");
     inline static const auto StreamVolume = QStringLiteral("audio/streamVolume");
     inline static const auto StreamBalance = QStringLiteral("audio/streamBalance");
@@ -296,6 +298,8 @@ private:
     , Audio::PlaybackDevice
     , Audio::Bitrate
     , Audio::FollowFocus
+    , Audio::MuteWhenNotRouting
+    , Audio::AllowServerControl
     , Audio::MuteMode
     , Audio::StreamVolume
     , Audio::StreamBalance
@@ -400,6 +404,7 @@ private:
   inline static const QStringList m_defaultTrueValues = {
       Audio::Enabled
     , Audio::FollowFocus
+    , Audio::AllowServerControl
     , Core::UseHooks
     , Gui::CloseToTray
     , Gui::CloseReminder

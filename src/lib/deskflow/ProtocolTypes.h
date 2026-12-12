@@ -1190,6 +1190,27 @@ extern const char *const kMsgCAudioStart;
 extern const char *const kMsgCAudioStop;
 
 /**
+ * @brief Audio policy and response
+ *
+ * **Message Code**: `"AUDP"`
+ * **Direction**: Server → Client (policy), Client → Server (response)
+ * **Format**: `%4i%4i` (flags, revision)
+ *
+ * The server sends the policy that decides whether audio forwarding is on,
+ * whether only the focused client may forward audio, and whether a client
+ * should mute its own output while it is not the audio source. A client that
+ * accepts the policy replies with `accepted = 1` and the same revision. A
+ * client that has disabled server control replies with `accepted = 0`, and the
+ * server leaves that client on its own settings.
+ *
+ * Flags: bit 0 enabled, bit 1 follow focus, bit 2 mute when not routing. Other
+ * bits are reserved and must be sent as zero.
+ *
+ * @since Protocol version 1.8
+ */
+extern const char *const kMsgCAudioPolicy;
+
+/**
  * @brief Encoded audio packet
  *
  * **Message Code**: `"DAUD"`

@@ -26,6 +26,13 @@ ServerProxy::ConnectionResult ServerProxy1_8::parseHandshakeMessage(const uint8_
   auto result = ConnectionResult::Okay;
   if (memcmp(code, kMsgDLanguageSynchronisation, 4) == 0) {
     setServerLayouts();
+  } else if (memcmp(code, kMsgCAudioPolicy, 4) == 0) {
+    // The policy can arrive before the handshake completes, just like the
+    // audio start/stop messages the accept loop already tolerates here.
+    uint32_t flags = 0;
+    uint32_t revision = 0;
+    ProtocolUtil::readf(getStream(), kMsgCAudioPolicy + 4, &flags, &revision);
+    audioPolicy(flags, revision);
   } else if (memcmp(code, kMsgCAudioStart, 4) == 0) {
     // A patched server may start audio before it sends the options that
     // complete the handshake. Accept it here as well so the connection is
@@ -42,7 +49,13 @@ ServerProxy::ConnectionResult ServerProxy1_8::parseHandshakeMessage(const uint8_
 ServerProxy::ConnectionResult ServerProxy1_8::parseMessage(const uint8_t *code)
 {
   auto result = ConnectionResult::Okay;
-  if (memcmp(code, kMsgCAudioStart, 4) == 0) {
+  if (memcmp(code, kMsgCAudioPolicy, 4) == 0) {
+    uint32_t flags = 0;
+    uint32_t revision = 0;
+    ProtocolUtil::readf(getStream(), kMsgCAudioPolicy + 4, &flags, &revision);
+    LOG_VERBOSE("recv audio policy flags=0x%08x revision=%u", flags, revision);
+    audioPolicy(flags, revision);
+  } else if (memcmp(code, kMsgCAudioStart, 4) == 0) {
     audioStart();
   } else if (memcmp(code, kMsgCAudioStop, 4) == 0) {
     audioStop();

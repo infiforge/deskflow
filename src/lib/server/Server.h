@@ -9,6 +9,7 @@
 #pragma once
 
 #include "audio/AudioConfig.h"
+#include "audio/AudioPolicy.h"
 #include "audio/AudioReceiver.h"
 #include "audio/SystemAudioControl.h"
 #include "base/Event.h"
@@ -194,6 +195,9 @@ public:
   //! Stop audio playback and restore any system audio changes.
   void stopAudioReceiver();
 
+  //! Record the answer a client gave to the audio policy it was sent.
+  void onAudioPolicyResponse(const std::string &clientName, bool accepted, uint32_t revision);
+
   //@}
   //! @name accessors
   //@{
@@ -317,6 +321,8 @@ private:
 
   // send computer options to \c client
   void sendOptions(BaseClientProxy *client) const;
+  //! Push the current audio policy to one client.
+  void sendAudioPolicy(BaseClientProxy *client);
 
   // process options from configuration
   void processOptions();
@@ -422,6 +428,8 @@ private:
   std::unique_ptr<deskflow::audio::SystemAudioControl> m_audioControl;
   bool m_audioReceiverFailed = false;
   std::string m_audioSource;
+  deskflow::audio::Policy m_audioPolicy;
+  uint32_t m_audioPolicyRevision = 0;
   size_t m_maximumClipboardSize = INT_MAX;
   ClientListener *m_clientListener = nullptr;
   Stopwatch m_switchTwoTapTimer;

@@ -1252,6 +1252,10 @@ L&apos;abilitazione di questa impostazione disabiliterà l&apos;interfaccia graf
         <translation>Certificato TLS rigenerato</translation>
     </message>
     <message>
+        <source>Default output device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>App audio (mutes output on macOS)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1372,10 +1376,6 @@ L&apos;abilitazione di questa impostazione disabiliterà l&apos;interfaccia graf
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Optional device name</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Playback device</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1457,6 +1457,30 @@ L&apos;abilitazione di questa impostazione disabiliterà l&apos;interfaccia graf
     </message>
     <message>
         <source>On macOS, Apps mutes the output device because no per-app mute API is available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio to forward. The default entry forwards the default output device; on macOS choose the loopback device, such as BlackHole.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Client behaviour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mute this computer&apos;s output while it is not sending audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stops audio playing twice: the server plays the forwarded stream, so the computer that is not sending should stay quiet. The output is restored when this computer sends audio again or disconnects.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Let the server override these audio settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server decides whether audio follows focus and whether a client mutes its own output, and this computer applies that. Clear this box to keep this computer&apos;s own settings: the client then tells the server it declined and the server leaves it alone.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

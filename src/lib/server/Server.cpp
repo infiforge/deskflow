@@ -280,6 +280,9 @@ void Server::adoptClient(BaseClientProxy *client)
 
   // send configuration options to client
   sendOptions(client);
+  // Tell the client which audio behaviour the server wants. The client applies
+  // it when server audio control is enabled locally and answers with its choice.
+  sendAudioPolicy(client);
 
   // Audio start must follow the handshake: the client only installs its normal
   // message parser after it receives the options above. Sending CAUD earlier
@@ -512,6 +515,7 @@ void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool for
 
     if (m_audioConfig.enabled && m_audioConfig.followFocus) {
       // Audio follows the pointer: only the active client sends audio.
+      sendAudioPolicy(m_active);
       m_active->audioStart();
       startAudioReceiver();
     }
@@ -1106,6 +1110,50 @@ void Server::sendOptions(BaseClientProxy *client) const
   // send the options
   client->resetOptions();
   client->setOptions(optionsList);
+}
+
+void Server::sendAudioPolicy(BaseClientProxy *client)
+{
+  if (client == nullptr || !m_audioConfig.enabled) {
+    return;
+  }
+
+  // Re-read the settings so a change made on the server reaches the next client
+  // that connects or becomes active, without restarting anything.
+  const auto config = deskflow::audio::loadConfig();
+
+  deskflow::audio::Policy policy;
+  policy.enabled = config.enabled;
+  policy.followFocus = config.followFocus;
+  policy.muteWhenNotRouting = config.muteWhenNotRouting;
+
+  if (policy != m_audioPolicy) {
+    m_audioPolicy = policy;
+    ++m_audioPolicyRevision;
+  }
+  policy.revision = m_audioPolicyRevision;
+
+  uint32_t params[deskflow::audio::kPolicyParamCount] = {};
+  deskflow::audio::policyToParams(policy, params);
+  client->sendAudioPolicy(params[0], params[1]);
+
+  LOG_INFO(
+      "sent audio policy revision %u to \"%s\" (enabled=%d, followFocus=%d, muteWhenNotRouting=%d)",
+      policy.revision, getName(client).c_str(), static_cast<int>(policy.enabled),
+      static_cast<int>(policy.followFocus), static_cast<int>(policy.muteWhenNotRouting)
+  );
+}
+
+void Server::onAudioPolicyResponse(const std::string &clientName, bool accepted, uint32_t revision)
+{
+  if (accepted) {
+    LOG_INFO("client \"%s\" accepted audio policy revision %u", clientName.c_str(), revision);
+  } else {
+    LOG_INFO(
+        "client \"%s\" declined audio policy revision %u and keeps its own audio settings",
+        clientName.c_str(), revision
+    );
+  }
 }
 
 void Server::processOptions()

@@ -65,17 +65,52 @@ QString findMonitorSource(const Config &config, bool &found)
   found = false;
   bool ok = false;
 
-  if (config.captureSource == CaptureSource::Device && !config.captureDevice.isEmpty()) {
-    // A named device is used as an explicit PulseAudio source name.
+  // A device name can come from the settings dialog, where it is an output
+  // device description such as "Built-in Audio Analog Stereo". Match it against
+  // the source names first, then against the sink names so a chosen output can
+  // still be captured through its monitor source.
+  const QString selected =
+      (config.captureSource == CaptureSource::Device) ? config.captureDevice.trimmed() : QString();
+
+  if (!selected.isEmpty()) {
     const QStringList sources = listSources(ok);
     if (!ok) {
       return {};
     }
-    if (sources.contains(config.captureDevice)) {
+    if (sources.contains(selected)) {
       found = true;
-      return config.captureDevice;
+      return selected;
     }
-    return {};
+    for (const QString &source : sources) {
+      if (source.contains(selected, Qt::CaseInsensitive)) {
+        found = true;
+        return source;
+      }
+    }
+
+    // The name may be a sink rather than a source: use the sink's monitor.
+    const QByteArray sinkList =
+        runCommand(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("short"), QStringLiteral("sinks")},
+                   ok);
+    if (ok) {
+      for (const QByteArray &line : sinkList.split('\n')) {
+        const auto fields = QString::fromLocal8Bit(line.constData()).split('\t', Qt::SkipEmptyParts);
+        if (fields.size() < 2) {
+          continue;
+        }
+        const QString sink = fields.at(1).trimmed();
+        if (!sink.contains(selected, Qt::CaseInsensitive)) {
+          continue;
+        }
+        const QString monitor = sink + QStringLiteral(".monitor");
+        if (sources.contains(monitor)) {
+          found = true;
+          return monitor;
+        }
+      }
+    }
+
+    LOG_WARN("audio capture device \"%s\" was not found; using the default output", selected.toUtf8().constData());
   }
 
   const QStringList sources = listSources(ok);

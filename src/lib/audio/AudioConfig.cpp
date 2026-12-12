@@ -137,6 +137,8 @@ void applyEnvironment(Config &config)
 {
   environmentBool("DESKFLOW_AUDIO_ENABLED", config.enabled);
   environmentBool("DESKFLOW_AUDIO_FOLLOW_FOCUS", config.followFocus);
+  environmentBool("DESKFLOW_AUDIO_MUTE_WHEN_NOT_ROUTING", config.muteWhenNotRouting);
+  environmentBool("DESKFLOW_AUDIO_ALLOW_SERVER_CONTROL", config.allowServerControl);
   environmentInt("DESKFLOW_AUDIO_BITRATE", config.bitrate);
   environmentString("DESKFLOW_AUDIO_DEVICE", config.captureDevice);
   environmentString("DESKFLOW_AUDIO_PLAYBACK_DEVICE", config.playbackDevice);
@@ -169,6 +171,8 @@ Config loadConfig()
 
   config.enabled = Settings::value(Settings::Audio::Enabled).toBool();
   config.followFocus = Settings::value(Settings::Audio::FollowFocus).toBool();
+  config.muteWhenNotRouting = Settings::value(Settings::Audio::MuteWhenNotRouting).toBool();
+  config.allowServerControl = Settings::value(Settings::Audio::AllowServerControl).toBool();
   config.bitrate = Settings::value(Settings::Audio::Bitrate).toInt();
   config.captureDevice = Settings::value(Settings::Audio::CaptureDevice).toString();
   config.playbackDevice = Settings::value(Settings::Audio::PlaybackDevice).toString();

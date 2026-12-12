@@ -9,10 +9,17 @@
 
 #include "base/Log.h"
 
+#define INITGUID
 #include <windows.h>
 #include <audioclient.h>
 #include <ksmedia.h>
 #include <mmdeviceapi.h>
+
+#include <functiondiscoverykeys_devpkey.h>
+#include <propvarutil.h>
+#include <wrl/client.h>
+
+#include <QString>
 
 #include <algorithm>
 #include <atomic>
@@ -31,6 +38,46 @@ constexpr REFERENCE_TIME kBufferDuration = 10000000; // 1 second, in 100ns units
 // DEVICE_STATE_ALL is not declared by every Windows SDK version. The WASAPI
 // state flags are active, disabled, not present, and unplugged.
 constexpr DWORD kDeviceStateAll = 0x0F;
+
+//! Test whether a render device matches a configured device name.
+/*!
+ * The name may be the endpoint id or the friendly name shown in the Windows
+ * sound settings, which is what the settings dialog stores. The match is
+ * case-insensitive and accepts a partial friendly name, because Windows often
+ * appends the adapter name to the friendly name.
+ */
+bool deviceMatches(IMMDevice *device, const QString &deviceName)
+{
+  if (device == nullptr || deviceName.trimmed().isEmpty()) {
+    return false;
+  }
+
+  LPWSTR rawId = nullptr;
+  if (SUCCEEDED(device->GetId(&rawId)) && rawId != nullptr) {
+    const QString id = QString::fromWCharArray(rawId);
+    CoTaskMemFree(rawId);
+    if (id.compare(deviceName.trimmed(), Qt::CaseInsensitive) == 0) {
+      return true;
+    }
+  }
+
+  Microsoft::WRL::ComPtr<IPropertyStore> properties;
+  if (FAILED(device->OpenPropertyStore(STGM_READ, &properties))) {
+    return false;
+  }
+
+  PROPVARIANT property;
+  PropVariantInit(&property);
+  bool matched = false;
+  if (SUCCEEDED(properties->GetValue(PKEY_Device_FriendlyName, &property)) && property.pwszVal != nullptr) {
+    const QString friendly = QString::fromWCharArray(property.pwszVal);
+    const auto needle = deviceName.trimmed();
+    matched = friendly.compare(needle, Qt::CaseInsensitive) == 0 ||
+              friendly.contains(needle, Qt::CaseInsensitive);
+  }
+  PropVariantClear(&property);
+  return matched;
+}
 
 //! Convert a WASAPI buffer to interleaved 16-bit PCM frames and emit them.
 class PcmAccumulator
@@ -136,6 +183,10 @@ double calculateBufferRms(const uint8_t *data, UINT32 frames, const WAVEFORMATEX
 class WasapiAudioCapture : public AudioCapture
 {
 public:
+  explicit WasapiAudioCapture(QString captureDevice) : m_captureDevice(std::move(captureDevice))
+  {
+  }
+
   ~WasapiAudioCapture() override
   {
     stop();
@@ -159,6 +210,46 @@ public:
     }
 
     IMMDevice *device = nullptr;
+    hr = E_FAIL;
+
+    // A device chosen in the settings is tried before the default endpoint, so
+    // the user can forward a specific output such as a headset.
+    if (!m_captureDevice.trimmed().isEmpty()) {
+      IMMDeviceCollection *namedDevices = nullptr;
+      if (SUCCEEDED(enumerator->EnumAudioEndpoints(eRender, kDeviceStateAll, &namedDevices))) {
+        UINT namedCount = 0;
+        namedDevices->GetCount(&namedCount);
+        for (UINT i = 0; i < namedCount && FAILED(hr); ++i) {
+          IMMDevice *candidate = nullptr;
+          if (FAILED(namedDevices->Item(i, &candidate)) || candidate == nullptr) {
+            continue;
+          }
+          if (deviceMatches(candidate, m_captureDevice)) {
+            if (initializeDevice(candidate)) {
+              hr = S_OK;
+            } else {
+              LOG_WARN("WASAPI loopback could not start on the chosen device; falling back to the default output");
+            }
+          }
+          candidate->Release();
+        }
+        namedDevices->Release();
+      }
+      if (SUCCEEDED(hr)) {
+        enumerator->Release();
+        if (FAILED(m_client->GetService(__uuidof(IAudioCaptureClient), reinterpret_cast<void **>(&m_captureClient)))) {
+          LOG_ERR("failed to get WASAPI capture client");
+          return false;
+        }
+        m_callback = std::move(callback);
+        m_running.store(true);
+        m_client->Start();
+        m_thread = std::thread(&WasapiAudioCapture::captureLoop, this);
+        LOG_INFO("audio capture started using WASAPI loopback on \"%s\"", m_captureDevice.toUtf8().constData());
+        return true;
+      }
+    }
+
     hr = enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &device);
     if (SUCCEEDED(hr)) {
       if (!initializeDevice(device)) {
@@ -345,6 +436,7 @@ private:
     }
   }
 
+  QString m_captureDevice;
   std::atomic<bool> m_running{false};
   bool m_comInitialized = false;
   std::thread m_thread;
@@ -362,7 +454,7 @@ std::unique_ptr<AudioCapture> detail::createWasapiCapture(const Config &config)
     // Microphone and named-device capture are handled by the Qt backend.
     return nullptr;
   }
-  return std::make_unique<WasapiAudioCapture>();
+  return std::make_unique<WasapiAudioCapture>(config.captureDevice);
 }
 
 } // namespace deskflow::audio

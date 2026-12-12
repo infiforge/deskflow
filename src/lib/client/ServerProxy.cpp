@@ -584,6 +584,11 @@ void ServerProxy::audioStop()
   m_client->stopAudio();
 }
 
+void ServerProxy::audioPolicy(uint32_t flags, uint32_t revision)
+{
+  m_client->handleAudioPolicy(flags, revision);
+}
+
 void ServerProxy::keyDown(uint16_t id, uint16_t mask, uint16_t button, const std::string &lang)
 {
   flushCompressedMouse();

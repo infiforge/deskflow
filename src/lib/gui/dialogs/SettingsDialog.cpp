@@ -51,6 +51,27 @@ int audioMuteModeIndex(const QString &mode)
   return 0;
 }
 
+//! Select the entry for a stored capture device, adding it when the device is
+//! not present right now. An empty value selects the default entry, so a
+//! missing device never silently becomes a different one.
+void selectAudioCaptureDevice(QComboBox *combo, const QString &device)
+{
+  const QString wanted = device.trimmed();
+  if (wanted.isEmpty()) {
+    combo->setCurrentIndex(0);
+    return;
+  }
+
+  const int index = combo->findData(wanted);
+  if (index >= 0) {
+    combo->setCurrentIndex(index);
+    return;
+  }
+
+  combo->addItem(wanted, wanted);
+  combo->setCurrentIndex(combo->count() - 1);
+}
+
 } // namespace
 
 SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig)
@@ -84,6 +105,20 @@ SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig
     ui->comboAudioPlaybackDevice->addItem(
         output.description(), QString::fromLocal8Bit(output.id().constData())
     );
+  }
+
+  // Populate the capture combo with the audio that can be forwarded. On macOS
+  // system audio can only come from a loopback input device, so list inputs
+  // there; elsewhere it comes from an output device. The stored value is the
+  // description, the same stable text the platform backends match against.
+  ui->comboAudioCaptureDevice->addItem(tr("Default output device"), QString());
+#if defined(Q_OS_MACOS)
+  const auto captureDevices = QMediaDevices::audioInputs();
+#else
+  const auto captureDevices = QMediaDevices::audioOutputs();
+#endif
+  for (const auto &captureDevice : captureDevices) {
+    ui->comboAudioCaptureDevice->addItem(captureDevice.description(), captureDevice.description());
   }
 
 #ifdef Q_OS_MACOS
@@ -200,11 +235,17 @@ void SettingsDialog::initConnections() const
   connect(ui->lineCommandExit, &QLineEdit::textChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->groupAudio, &QGroupBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->comboAudioSource, &QComboBox::currentIndexChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
-  connect(ui->lineAudioCaptureDevice, &QLineEdit::textChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
+  connect(ui->comboAudioCaptureDevice, &QComboBox::currentIndexChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->comboAudioPlaybackDevice, &QComboBox::currentTextChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->sbAudioBitrate, &QSpinBox::valueChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->rbAudioFocusedOnly, &QRadioButton::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->rbAudioAllClients, &QRadioButton::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
+  connect(
+      ui->cbAudioMuteWhenNotRouting, &QCheckBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons
+  );
+  connect(
+      ui->cbAudioAllowServerControl, &QCheckBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons
+  );
   connect(ui->sbStreamVolume, QOverload<int>::of(&QSpinBox::valueChanged), this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->sbStreamBalance, QOverload<int>::of(&QSpinBox::valueChanged), this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->comboMuteMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SettingsDialog::setButtonBoxEnabledButtons);
@@ -314,10 +355,12 @@ void SettingsDialog::accept()
   Settings::setValue(Settings::Core::ComputerExitCommand, ui->lineCommandExit->text());
   Settings::setValue(Settings::Audio::Enabled, ui->groupAudio->isChecked());
   Settings::setValue(Settings::Audio::Source, ui->comboAudioSource->currentData().toString());
-  Settings::setValue(Settings::Audio::CaptureDevice, ui->lineAudioCaptureDevice->text());
+  Settings::setValue(Settings::Audio::CaptureDevice, ui->comboAudioCaptureDevice->currentData().toString());
   Settings::setValue(Settings::Audio::PlaybackDevice, ui->comboAudioPlaybackDevice->currentText());
   Settings::setValue(Settings::Audio::Bitrate, ui->sbAudioBitrate->value());
   Settings::setValue(Settings::Audio::FollowFocus, ui->rbAudioFocusedOnly->isChecked());
+  Settings::setValue(Settings::Audio::MuteWhenNotRouting, ui->cbAudioMuteWhenNotRouting->isChecked());
+  Settings::setValue(Settings::Audio::AllowServerControl, ui->cbAudioAllowServerControl->isChecked());
   Settings::setValue(Settings::Audio::MuteMode, ui->comboMuteMode->currentData().toString());
   Settings::setValue(Settings::Audio::StreamVolume, ui->sbStreamVolume->value());
   Settings::setValue(Settings::Audio::StreamBalance, ui->sbStreamBalance->value());
@@ -355,12 +398,15 @@ void SettingsDialog::loadFromConfig()
 
   ui->groupAudio->setChecked(Settings::value(Settings::Audio::Enabled).toBool());
   ui->comboAudioSource->setCurrentIndex(audioSourceIndex(Settings::value(Settings::Audio::Source).toString()));
-  ui->lineAudioCaptureDevice->setText(Settings::value(Settings::Audio::CaptureDevice).toString());
+  ui->comboAudioCaptureDevice->setCurrentIndex(0);
+  selectAudioCaptureDevice(ui->comboAudioCaptureDevice, Settings::value(Settings::Audio::CaptureDevice).toString());
   ui->comboAudioPlaybackDevice->setCurrentText(Settings::value(Settings::Audio::PlaybackDevice).toString());
   ui->sbAudioBitrate->setValue(Settings::value(Settings::Audio::Bitrate).toInt());
   const bool followFocus = Settings::value(Settings::Audio::FollowFocus).toBool();
   ui->rbAudioFocusedOnly->setChecked(followFocus);
   ui->rbAudioAllClients->setChecked(!followFocus);
+  ui->cbAudioMuteWhenNotRouting->setChecked(Settings::value(Settings::Audio::MuteWhenNotRouting).toBool());
+  ui->cbAudioAllowServerControl->setChecked(Settings::value(Settings::Audio::AllowServerControl).toBool());
   ui->comboMuteMode->setCurrentIndex(audioMuteModeIndex(Settings::value(Settings::Audio::MuteMode).toString()));
   ui->sbStreamVolume->setValue(Settings::value(Settings::Audio::StreamVolume).toInt());
   ui->sbStreamBalance->setValue(Settings::value(Settings::Audio::StreamBalance).toInt());
@@ -508,10 +554,11 @@ void SettingsDialog::updateAudioControls() const
 {
   const bool enabled = Settings::isWritable() && ui->groupAudio->isChecked();
   ui->comboAudioSource->setEnabled(enabled);
-  ui->lineAudioCaptureDevice->setEnabled(enabled);
+  ui->comboAudioCaptureDevice->setEnabled(enabled);
   ui->comboAudioPlaybackDevice->setEnabled(enabled);
   ui->sbAudioBitrate->setEnabled(enabled);
   ui->groupAudioStreaming->setEnabled(enabled);
+  ui->groupAudioClient->setEnabled(enabled);
   ui->sbStreamVolume->setEnabled(enabled);
   ui->sbStreamBalance->setEnabled(enabled);
   ui->comboMuteMode->setEnabled(enabled);
@@ -570,10 +617,15 @@ bool SettingsDialog::isModified() const
       (ui->lineCommandExit->text() != Settings::value(Settings::Core::ComputerExitCommand).toString()) ||
       (ui->groupAudio->isChecked() != Settings::value(Settings::Audio::Enabled).toBool()) ||
       (ui->comboAudioSource->currentData().toString() != Settings::value(Settings::Audio::Source).toString()) ||
-      (ui->lineAudioCaptureDevice->text() != Settings::value(Settings::Audio::CaptureDevice).toString()) ||
+      (ui->comboAudioCaptureDevice->currentData().toString() !=
+       Settings::value(Settings::Audio::CaptureDevice).toString()) ||
       (ui->comboAudioPlaybackDevice->currentText() != Settings::value(Settings::Audio::PlaybackDevice).toString()) ||
       (ui->sbAudioBitrate->value() != Settings::value(Settings::Audio::Bitrate).toInt()) ||
       (ui->rbAudioFocusedOnly->isChecked() != Settings::value(Settings::Audio::FollowFocus).toBool()) ||
+      (ui->cbAudioMuteWhenNotRouting->isChecked() !=
+       Settings::value(Settings::Audio::MuteWhenNotRouting).toBool()) ||
+      (ui->cbAudioAllowServerControl->isChecked() !=
+       Settings::value(Settings::Audio::AllowServerControl).toBool()) ||
       (ui->comboMuteMode->currentData().toString() != Settings::value(Settings::Audio::MuteMode).toString()) ||
       (ui->sbStreamVolume->value() != Settings::value(Settings::Audio::StreamVolume).toInt()) ||
       (ui->sbStreamBalance->value() != Settings::value(Settings::Audio::StreamBalance).toInt()) ||
@@ -619,11 +671,16 @@ bool SettingsDialog::isDefault() const
       (ui->groupAudio->isChecked() == Settings::defaultValue(Settings::Audio::Enabled).toBool()) &&
       (ui->comboAudioSource->currentData().toString() ==
        Settings::defaultValue(Settings::Audio::Source).toString()) &&
-      (ui->lineAudioCaptureDevice->text() == Settings::defaultValue(Settings::Audio::CaptureDevice).toString()) &&
+      (ui->comboAudioCaptureDevice->currentData().toString() ==
+       Settings::defaultValue(Settings::Audio::CaptureDevice).toString()) &&
       (ui->comboAudioPlaybackDevice->currentText() ==
        Settings::defaultValue(Settings::Audio::PlaybackDevice).toString()) &&
       (ui->sbAudioBitrate->value() == Settings::defaultValue(Settings::Audio::Bitrate).toInt()) &&
       (ui->rbAudioFocusedOnly->isChecked() == Settings::defaultValue(Settings::Audio::FollowFocus).toBool()) &&
+      (ui->cbAudioMuteWhenNotRouting->isChecked() ==
+       Settings::defaultValue(Settings::Audio::MuteWhenNotRouting).toBool()) &&
+      (ui->cbAudioAllowServerControl->isChecked() ==
+       Settings::defaultValue(Settings::Audio::AllowServerControl).toBool()) &&
       (ui->comboMuteMode->currentData().toString() == Settings::defaultValue(Settings::Audio::MuteMode).toString()) &&
       (ui->sbStreamVolume->value() == Settings::defaultValue(Settings::Audio::StreamVolume).toInt()) &&
       (ui->sbStreamBalance->value() == Settings::defaultValue(Settings::Audio::StreamBalance).toInt()) &&
@@ -655,12 +712,17 @@ void SettingsDialog::resetToDefault()
 
   ui->groupAudio->setChecked(Settings::defaultValue(Settings::Audio::Enabled).toBool());
   ui->comboAudioSource->setCurrentIndex(audioSourceIndex(Settings::defaultValue(Settings::Audio::Source).toString()));
-  ui->lineAudioCaptureDevice->setText(Settings::defaultValue(Settings::Audio::CaptureDevice).toString());
+  ui->comboAudioCaptureDevice->setCurrentIndex(0);
+  selectAudioCaptureDevice(
+      ui->comboAudioCaptureDevice, Settings::defaultValue(Settings::Audio::CaptureDevice).toString()
+  );
   ui->comboAudioPlaybackDevice->setCurrentText(Settings::defaultValue(Settings::Audio::PlaybackDevice).toString());
   ui->sbAudioBitrate->setValue(Settings::defaultValue(Settings::Audio::Bitrate).toInt());
   const bool followFocus = Settings::defaultValue(Settings::Audio::FollowFocus).toBool();
   ui->rbAudioFocusedOnly->setChecked(followFocus);
   ui->rbAudioAllClients->setChecked(!followFocus);
+  ui->cbAudioMuteWhenNotRouting->setChecked(Settings::defaultValue(Settings::Audio::MuteWhenNotRouting).toBool());
+  ui->cbAudioAllowServerControl->setChecked(Settings::defaultValue(Settings::Audio::AllowServerControl).toBool());
   ui->comboMuteMode->setCurrentIndex(audioMuteModeIndex(Settings::defaultValue(Settings::Audio::MuteMode).toString()));
   ui->sbStreamVolume->setValue(Settings::defaultValue(Settings::Audio::StreamVolume).toInt());
   ui->sbStreamBalance->setValue(Settings::defaultValue(Settings::Audio::StreamBalance).toInt());

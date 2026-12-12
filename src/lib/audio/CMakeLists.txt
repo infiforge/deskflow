@@ -22,6 +22,7 @@ add_library(${lib_name} STATIC
   ${PLATFORM_CODE}
   AudioBuffer.cpp
   AudioConfig.cpp
+  AudioPolicy.cpp
   AudioCaptureFactory.cpp
   AudioCapturePulse.cpp
   AudioCaptureQt.cpp
@@ -31,6 +32,7 @@ add_library(${lib_name} STATIC
   AudioDeviceMatch.h
   AudioPcmMixer.cpp
   AudioPcmMixer.h
+  AudioPolicy.h
   AudioReceiver.cpp
   AudioReceiver.h
   AudioSender.cpp

@@ -67,6 +67,7 @@ protected:
   void keyRepeat(uint16_t id, uint16_t mask, uint16_t count, uint16_t button, const std::string &lang);
   void audioStart();
   void audioStop();
+  void audioPolicy(uint32_t flags, uint32_t revision);
 
   deskflow::IStream *getStream() const
   {

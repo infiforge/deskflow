@@ -816,9 +816,9 @@
              </widget>
             </item>
             <item row="1" column="1">
-             <widget class="QLineEdit" name="lineAudioCaptureDevice">
-              <property name="placeholderText">
-               <string>Optional device name</string>
+             <widget class="QComboBox" name="comboAudioCaptureDevice">
+              <property name="toolTip">
+               <string>Audio to forward. The default entry forwards the default output device; on macOS choose the loopback device, such as BlackHole.</string>
               </property>
              </widget>
             </item>
@@ -881,6 +881,35 @@
               <widget class="QRadioButton" name="rbAudioAllClients">
                <property name="text">
                 <string>All connected clients</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QGroupBox" name="groupAudioClient">
+            <property name="title">
+             <string>Client behaviour</string>
+            </property>
+            <layout class="QVBoxLayout" name="layoutAudioClient">
+             <item>
+              <widget class="QCheckBox" name="cbAudioMuteWhenNotRouting">
+               <property name="text">
+                <string>Mute this computer's output while it is not sending audio</string>
+               </property>
+               <property name="toolTip">
+                <string>Stops audio playing twice: the server plays the forwarded stream, so the computer that is not sending should stay quiet. The output is restored when this computer sends audio again or disconnects.</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QCheckBox" name="cbAudioAllowServerControl">
+               <property name="text">
+                <string>Let the server override these audio settings</string>
+               </property>
+               <property name="toolTip">
+                <string>The server decides whether audio follows focus and whether a client mutes its own output, and this computer applies that. Clear this box to keep this computer's own settings: the client then tells the server it declined and the server leaves it alone.</string>
                </property>
               </widget>
              </item>

@@ -46,7 +46,7 @@ void SettingsDialogTests::audioTabExists()
 
   QVERIFY(dialog.findChild<QGroupBox *>(QStringLiteral("groupAudio")) != nullptr);
   QVERIFY(dialog.findChild<QComboBox *>(QStringLiteral("comboAudioSource")) != nullptr);
-  QVERIFY(dialog.findChild<QLineEdit *>(QStringLiteral("lineAudioCaptureDevice")) != nullptr);
+  QVERIFY(dialog.findChild<QComboBox *>(QStringLiteral("comboAudioCaptureDevice")) != nullptr);
   QVERIFY(dialog.findChild<QComboBox *>(QStringLiteral("comboAudioPlaybackDevice")) != nullptr);
   QVERIFY(dialog.findChild<QSpinBox *>(QStringLiteral("sbAudioBitrate")) != nullptr);
   QVERIFY(dialog.findChild<QGroupBox *>(QStringLiteral("groupAudioStreaming")) != nullptr);
@@ -58,6 +58,8 @@ void SettingsDialogTests::audioTabExists()
   QVERIFY(dialog.findChild<QCheckBox *>(QStringLiteral("cbControlSystemOutput")) != nullptr);
   QVERIFY(dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemVolume")) != nullptr);
   QVERIFY(dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemBalance")) != nullptr);
+  QVERIFY(dialog.findChild<QCheckBox *>(QStringLiteral("cbAudioMuteWhenNotRouting")) != nullptr);
+  QVERIFY(dialog.findChild<QCheckBox *>(QStringLiteral("cbAudioAllowServerControl")) != nullptr);
   QVERIFY(dialog.findChild<QLabel *>(QStringLiteral("lblAudioMacNote")) != nullptr);
 }
 
@@ -69,6 +71,8 @@ void SettingsDialogTests::audioSettingsRoundTrip()
   Settings::setValue(Settings::Audio::PlaybackDevice, QStringLiteral("Speakers"));
   Settings::setValue(Settings::Audio::Bitrate, 96000);
   Settings::setValue(Settings::Audio::FollowFocus, false);
+  Settings::setValue(Settings::Audio::MuteWhenNotRouting, true);
+  Settings::setValue(Settings::Audio::AllowServerControl, false);
   Settings::setValue(Settings::Audio::MuteMode, QStringLiteral("apps"));
   Settings::setValue(Settings::Audio::StreamVolume, 80);
   Settings::setValue(Settings::Audio::StreamBalance, -25);
@@ -81,11 +85,13 @@ void SettingsDialogTests::audioSettingsRoundTrip()
 
   auto *group = dialog.findChild<QGroupBox *>(QStringLiteral("groupAudio"));
   auto *source = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioSource"));
-  auto *capture = dialog.findChild<QLineEdit *>(QStringLiteral("lineAudioCaptureDevice"));
+  auto *capture = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioCaptureDevice"));
   auto *playback = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioPlaybackDevice"));
   auto *bitrate = dialog.findChild<QSpinBox *>(QStringLiteral("sbAudioBitrate"));
   auto *focused = dialog.findChild<QRadioButton *>(QStringLiteral("rbAudioFocusedOnly"));
   auto *allClients = dialog.findChild<QRadioButton *>(QStringLiteral("rbAudioAllClients"));
+  auto *muteWhenNotRouting = dialog.findChild<QCheckBox *>(QStringLiteral("cbAudioMuteWhenNotRouting"));
+  auto *allowServerControl = dialog.findChild<QCheckBox *>(QStringLiteral("cbAudioAllowServerControl"));
   auto *streamVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamVolume"));
   auto *streamBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamBalance"));
   auto *muteMode = dialog.findChild<QComboBox *>(QStringLiteral("comboMuteMode"));
@@ -93,17 +99,20 @@ void SettingsDialogTests::audioSettingsRoundTrip()
   auto *systemVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemVolume"));
   auto *systemBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemBalance"));
   QVERIFY(
-      group && source && capture && playback && bitrate && focused && allClients && streamVolume && streamBalance &&
-      muteMode && controlSystemOutput && systemVolume && systemBalance
+      group && source && capture && playback && bitrate && focused && allClients && muteWhenNotRouting &&
+      allowServerControl && streamVolume && streamBalance && muteMode && controlSystemOutput && systemVolume &&
+      systemBalance
   );
 
   QVERIFY(group->isChecked());
   QCOMPARE(source->currentData().toString(), QStringLiteral("device"));
-  QCOMPARE(capture->text(), QStringLiteral("Loopback"));
+  QCOMPARE(capture->currentData().toString(), QStringLiteral("Loopback"));
   QCOMPARE(playback->currentText(), QStringLiteral("Speakers"));
   QCOMPARE(bitrate->value(), 96000);
   QVERIFY(!focused->isChecked());
   QVERIFY(allClients->isChecked());
+  QVERIFY(muteWhenNotRouting->isChecked());
+  QVERIFY(!allowServerControl->isChecked());
   QCOMPARE(streamVolume->value(), 80);
   QCOMPARE(streamBalance->value(), -25);
   QCOMPARE(muteMode->currentData().toString(), QStringLiteral("apps"));
@@ -114,10 +123,12 @@ void SettingsDialogTests::audioSettingsRoundTrip()
 
   group->setChecked(false);
   source->setCurrentIndex(0);
-  capture->clear();
+  capture->setCurrentIndex(0);
   playback->setCurrentText(QStringLiteral("Headphones"));
   bitrate->setValue(48000);
   focused->setChecked(true);
+  muteWhenNotRouting->setChecked(false);
+  allowServerControl->setChecked(true);
   streamVolume->setValue(70);
   streamBalance->setValue(10);
   muteMode->setCurrentIndex(muteMode->findData(QStringLiteral("off")));
@@ -138,6 +149,8 @@ void SettingsDialogTests::audioSettingsRoundTrip()
   QCOMPARE(Settings::value(Settings::Audio::PlaybackDevice).toString(), QStringLiteral("Headphones"));
   QCOMPARE(Settings::value(Settings::Audio::Bitrate).toInt(), 48000);
   QVERIFY(Settings::value(Settings::Audio::FollowFocus).toBool());
+  QVERIFY(!Settings::value(Settings::Audio::MuteWhenNotRouting).toBool());
+  QVERIFY(Settings::value(Settings::Audio::AllowServerControl).toBool());
   QCOMPARE(Settings::value(Settings::Audio::MuteMode).toString(), QStringLiteral("off"));
   QCOMPARE(Settings::value(Settings::Audio::StreamVolume).toInt(), 70);
   QCOMPARE(Settings::value(Settings::Audio::StreamBalance).toInt(), 10);
@@ -156,9 +169,12 @@ void SettingsDialogTests::audioControlsFollowEnableState()
 
   auto *group = dialog.findChild<QGroupBox *>(QStringLiteral("groupAudio"));
   auto *source = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioSource"));
+  auto *capture = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioCaptureDevice"));
   auto *playback = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioPlaybackDevice"));
   auto *bitrate = dialog.findChild<QSpinBox *>(QStringLiteral("sbAudioBitrate"));
   auto *streaming = dialog.findChild<QGroupBox *>(QStringLiteral("groupAudioStreaming"));
+  auto *muteWhenNotRouting = dialog.findChild<QCheckBox *>(QStringLiteral("cbAudioMuteWhenNotRouting"));
+  auto *allowServerControl = dialog.findChild<QCheckBox *>(QStringLiteral("cbAudioAllowServerControl"));
   auto *streamVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamVolume"));
   auto *streamBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamBalance"));
   auto *muteMode = dialog.findChild<QComboBox *>(QStringLiteral("comboMuteMode"));
@@ -166,14 +182,17 @@ void SettingsDialogTests::audioControlsFollowEnableState()
   auto *systemVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemVolume"));
   auto *systemBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemBalance"));
   QVERIFY(
-      group && source && playback && bitrate && streaming && streamVolume && streamBalance && muteMode &&
-      controlSystemOutput && systemVolume && systemBalance
+      group && source && capture && playback && bitrate && streaming && muteWhenNotRouting && allowServerControl &&
+      streamVolume && streamBalance && muteMode && controlSystemOutput && systemVolume && systemBalance
   );
 
   QVERIFY(source->isEnabled());
+  QVERIFY(capture->isEnabled());
   QVERIFY(playback->isEnabled());
   QVERIFY(bitrate->isEnabled());
   QVERIFY(streaming->isEnabled());
+  QVERIFY(muteWhenNotRouting->isEnabled());
+  QVERIFY(allowServerControl->isEnabled());
   QVERIFY(streamVolume->isEnabled());
   QVERIFY(streamBalance->isEnabled());
   QVERIFY(muteMode->isEnabled());
@@ -183,9 +202,12 @@ void SettingsDialogTests::audioControlsFollowEnableState()
 
   group->setChecked(false);
   QVERIFY(!source->isEnabled());
+  QVERIFY(!capture->isEnabled());
   QVERIFY(!playback->isEnabled());
   QVERIFY(!bitrate->isEnabled());
   QVERIFY(!streaming->isEnabled());
+  QVERIFY(!muteWhenNotRouting->isEnabled());
+  QVERIFY(!allowServerControl->isEnabled());
   QVERIFY(!streamVolume->isEnabled());
   QVERIFY(!streamBalance->isEnabled());
   QVERIFY(!muteMode->isEnabled());
@@ -195,9 +217,12 @@ void SettingsDialogTests::audioControlsFollowEnableState()
 
   group->setChecked(true);
   QVERIFY(source->isEnabled());
+  QVERIFY(capture->isEnabled());
   QVERIFY(playback->isEnabled());
   QVERIFY(bitrate->isEnabled());
   QVERIFY(streaming->isEnabled());
+  QVERIFY(muteWhenNotRouting->isEnabled());
+  QVERIFY(allowServerControl->isEnabled());
   QVERIFY(streamVolume->isEnabled());
   QVERIFY(streamBalance->isEnabled());
   QVERIFY(muteMode->isEnabled());
@@ -339,9 +364,14 @@ void SettingsDialogTests::audioModifiedIsDetected()
   auto *streamVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamVolume"));
   auto *streamBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbStreamBalance"));
   auto *controlSystemOutput = dialog.findChild<QCheckBox *>(QStringLiteral("cbControlSystemOutput"));
+  auto *muteWhenNotRouting = dialog.findChild<QCheckBox *>(QStringLiteral("cbAudioMuteWhenNotRouting"));
+  auto *allowServerControl = dialog.findChild<QCheckBox *>(QStringLiteral("cbAudioAllowServerControl"));
   auto *systemVolume = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemVolume"));
   auto *systemBalance = dialog.findChild<QSpinBox *>(QStringLiteral("sbSystemBalance"));
-  QVERIFY(muteMode && streamVolume && streamBalance && controlSystemOutput && systemVolume && systemBalance);
+  QVERIFY(
+      muteMode && streamVolume && streamBalance && controlSystemOutput && muteWhenNotRouting &&
+      allowServerControl && systemVolume && systemBalance
+  );
 
   auto *buttons = dialog.findChild<QDialogButtonBox *>();
   QVERIFY(buttons != nullptr);
@@ -370,6 +400,16 @@ void SettingsDialogTests::audioModifiedIsDetected()
   controlSystemOutput->setChecked(false);
   QVERIFY(!save->isEnabled());
 
+  muteWhenNotRouting->setChecked(!muteWhenNotRouting->isChecked());
+  QVERIFY(save->isEnabled());
+  muteWhenNotRouting->setChecked(!muteWhenNotRouting->isChecked());
+  QVERIFY(!save->isEnabled());
+
+  allowServerControl->setChecked(!allowServerControl->isChecked());
+  QVERIFY(save->isEnabled());
+  allowServerControl->setChecked(!allowServerControl->isChecked());
+  QVERIFY(!save->isEnabled());
+
   systemVolume->setValue(99);
   QVERIFY(save->isEnabled());
   systemVolume->setValue(100);
@@ -379,6 +419,35 @@ void SettingsDialogTests::audioModifiedIsDetected()
   QVERIFY(save->isEnabled());
   systemBalance->setValue(0);
   QVERIFY(!save->isEnabled());
+}
+
+void SettingsDialogTests::audioCaptureDeviceSelection()
+{
+  // A device the machine no longer enumerates must survive a load/save cycle
+  // instead of being silently replaced by the default entry.
+  Settings::setValue(Settings::Audio::Enabled, true);
+  Settings::setValue(Settings::Audio::Source, QStringLiteral("device"));
+  Settings::setValue(Settings::Audio::CaptureDevice, QStringLiteral("Missing Loopback"));
+
+  ServerConfig config;
+  SettingsDialog dialog(nullptr, config);
+
+  auto *capture = dialog.findChild<QComboBox *>(QStringLiteral("comboAudioCaptureDevice"));
+  QVERIFY(capture != nullptr);
+  QCOMPARE(capture->itemData(0).toString(), QString());
+  QCOMPARE(capture->currentData().toString(), QStringLiteral("Missing Loopback"));
+
+  capture->setCurrentIndex(0);
+  QCOMPARE(capture->currentData().toString(), QString());
+
+  auto *buttons = dialog.findChild<QDialogButtonBox *>();
+  QVERIFY(buttons != nullptr);
+  auto *save = buttons->button(QDialogButtonBox::Save);
+  QVERIFY(save != nullptr);
+  QVERIFY(save->isEnabled());
+  save->click();
+
+  QVERIFY(Settings::value(Settings::Audio::CaptureDevice).toString().isEmpty());
 }
 
 QTEST_MAIN(SettingsDialogTests)

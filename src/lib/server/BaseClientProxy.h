@@ -90,6 +90,19 @@ public:
   {
   }
 
+  //! A client answered the server audio policy. \p accepted is false when the
+  //! client keeps its own settings, and \p revision identifies the policy that
+  //! was answered. Default no-op for proxies that do not negotiate one.
+  virtual void audioPolicyResponse(bool /*accepted*/, uint32_t /*revision*/)
+  {
+  }
+
+  //! Send the server audio policy to this client. Default no-op for proxies
+  //! that do not negotiate one.
+  virtual void sendAudioPolicy(uint32_t /*flags*/, uint32_t /*revision*/)
+  {
+  }
+
   virtual std::string getSecureInputApp() const = 0;
   virtual void secureInputNotification(const std::string &app) const = 0;
   std::string getName() const override;

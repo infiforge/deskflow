@@ -68,6 +68,14 @@ void ClientProxy1_8::audioStop()
 
 bool ClientProxy1_8::parseMessage(const uint8_t *code)
 {
+  if (memcmp(code, kMsgCAudioPolicy, 4) == 0) {
+    uint32_t accepted = 0;
+    uint32_t revision = 0;
+    ProtocolUtil::readf(getStream(), kMsgCAudioPolicy + 4, &accepted, &revision);
+    audioPolicyResponse(accepted != 0, revision);
+    return true;
+  }
+
   if (memcmp(code, kMsgDAudioData, 4) == 0) {
     uint32_t sequence = 0;
     std::string payload;
@@ -77,4 +85,21 @@ bool ClientProxy1_8::parseMessage(const uint8_t *code)
   }
 
   return ClientProxy1_7::parseMessage(code);
+}
+
+void ClientProxy1_8::sendAudioPolicy(uint32_t flags, uint32_t revision)
+{
+  if (getStream() == nullptr) {
+    return;
+  }
+  ProtocolUtil::writef(getStream(), kMsgCAudioPolicy, flags, revision);
+}
+
+void ClientProxy1_8::audioPolicyResponse(bool accepted, uint32_t revision)
+{
+  LOG_INFO(
+      "client \"%s\" %s the audio policy (revision %u)", getName().c_str(), accepted ? "accepted" : "declined",
+      revision
+  );
+  getServer()->onAudioPolicyResponse(getName(), accepted, revision);
 }

@@ -57,6 +57,10 @@ const char *const kMsgCAudioStart = "CAUD";
 const char *const kMsgCAudioStop = "CAUS";
 const char *const kMsgDAudioData = "DAUD%4i%s";
 
+// Audio policy: the server sends flags and a revision, the client answers with
+// accepted (1/0) and the revision it answered.
+const char *const kMsgCAudioPolicy = "AUDP%4i%4i";
+
 const char *const kMsgQInfo = "QINF";
 const char *const kMsgEIncompatible = "EICV%2i%2i";
 const char *const kMsgEBusy = "EBSY";
