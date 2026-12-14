@@ -67,9 +67,26 @@ add_subdirectory(net)
 add_subdirectory(platform)
 add_subdirectory(server)
 
-#make sure to use CI only plugin on Unix
-if (UNIX AND NOT APPLE)
+# Run the build-time test pass without a visible desktop. On Unix the minimal
+# platform is enough; on Windows the tests need the offscreen platform plus the
+# plugins from the build tree, because a Qt GUI test that cannot find a platform
+# plugin shows a blocking dialog and the post-build step never returns.
+set(runTestsCommand
+  ${CMAKE_CTEST_COMMAND}
+  --test-dir "${CMAKE_BINARY_DIR}/src/unittests"
+  --output-on-failure
+  --timeout 180
+)
+
+if(UNIX AND NOT APPLE)
   set(qPA_Platform "QT_QPA_PLATFORM=minimal")
+elseif(WIN32)
+  list(PREPEND
+    runTestsCommand
+    ${CMAKE_COMMAND} -E env
+    "QT_QPA_PLATFORM=offscreen"
+    "QT_PLUGIN_PATH=${CMAKE_BINARY_DIR}/bin/plugins"
+  )
 endif()
 
 #Store all test that should be run post build in the property
@@ -88,6 +105,6 @@ if(NOT SKIP_BUILD_TESTS)
   add_custom_command (
     TARGET run_tests
     POST_BUILD
-    COMMAND ${qPA_Platform} ${CMAKE_CTEST_COMMAND} --test-dir  "${CMAKE_BINARY_DIR}/src/unittests" --output-on-failure
+    COMMAND ${qPA_Platform} ${runTestsCommand}
   )
 endif()

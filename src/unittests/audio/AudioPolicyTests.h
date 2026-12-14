@@ -19,4 +19,6 @@ private Q_SLOTS:
   void unknownFlagsAreIgnored();
   void missingParametersKeepDefaults();
   void policyComparisonIgnoresNothing();
+  void acceptsServerPolicyWhenAllowed();
+  void keepsLocalSettingsWhenServerPolicyDeclined();
 };

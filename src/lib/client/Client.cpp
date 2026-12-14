@@ -8,6 +8,7 @@
 
 #include "client/Client.h"
 
+#include "audio/AudioControlPolicy.h"
 #include "audio/AudioTypes.h"
 #include "audio/SystemAudioControl.h"
 #include "arch/Arch.h"
@@ -119,11 +120,20 @@ void Client::stopAudio()
 
 void Client::handleAudioPolicy(uint32_t flags, uint32_t revision)
 {
-  const bool accepted = m_audioConfig.allowServerControl;
+  deskflow::audio::Policy localPolicy;
+  localPolicy.enabled = m_audioConfig.enabled;
+  localPolicy.followFocus = m_audioConfig.followFocus;
+  localPolicy.muteWhenNotRouting = m_audioConfig.muteWhenNotRouting;
+
+  const uint32_t params[deskflow::audio::kPolicyParamCount] = {flags, revision};
+  const auto incoming = deskflow::audio::policyFromParams(params, deskflow::audio::kPolicyParamCount);
+  const auto decision = deskflow::audio::decidePolicy(incoming, m_audioConfig.allowServerControl, localPolicy);
+  const bool accepted = decision.accepted;
+
   if (accepted) {
-    m_audioConfig.enabled = (flags & 0x1u) != 0;
-    m_audioConfig.followFocus = (flags & 0x2u) != 0;
-    m_audioConfig.muteWhenNotRouting = (flags & 0x4u) != 0;
+    m_audioConfig.enabled = decision.policy.enabled;
+    m_audioConfig.followFocus = decision.policy.followFocus;
+    m_audioConfig.muteWhenNotRouting = decision.policy.muteWhenNotRouting;
     LOG_INFO(
         "audio policy from server: enabled=%d, followFocus=%d, muteWhenNotRouting=%d (revision %u)",
         static_cast<int>(m_audioConfig.enabled), static_cast<int>(m_audioConfig.followFocus),

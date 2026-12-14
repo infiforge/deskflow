@@ -132,4 +132,45 @@ void AudioPolicyTests::policyComparisonIgnoresNothing()
   QVERIFY(a != b);
 }
 
+void AudioPolicyTests::acceptsServerPolicyWhenAllowed()
+{
+  Policy local;
+  local.enabled = true;
+  local.followFocus = false;
+  local.muteWhenNotRouting = false;
+
+  Policy incoming;
+  incoming.enabled = true;
+  incoming.followFocus = true;
+  incoming.muteWhenNotRouting = true;
+  incoming.revision = 4;
+
+  const auto decision = deskflow::audio::decidePolicy(incoming, true, local);
+  QVERIFY2(decision.accepted, "a client that allows server control accepts the policy");
+  QCOMPARE(decision.policy, incoming);
+  QVERIFY(decision.policy.followFocus);
+  QVERIFY(decision.policy.muteWhenNotRouting);
+}
+
+void AudioPolicyTests::keepsLocalSettingsWhenServerPolicyDeclined()
+{
+  Policy local;
+  local.enabled = true;
+  local.followFocus = false;
+  local.muteWhenNotRouting = false;
+
+  Policy incoming;
+  incoming.enabled = true;
+  incoming.followFocus = true;
+  incoming.muteWhenNotRouting = true;
+  incoming.revision = 9;
+
+  const auto decision = deskflow::audio::decidePolicy(incoming, false, local);
+  QVERIFY2(!decision.accepted, "a client that refuses server control declines the policy");
+  QVERIFY2(decision.policy.enabled, "declining leaves local forwarding enabled");
+  QVERIFY2(!decision.policy.followFocus, "declining keeps the local focus rule");
+  QVERIFY2(!decision.policy.muteWhenNotRouting, "declining keeps the local mute rule");
+  QCOMPARE(decision.policy.revision, 9u);
+}
+
 QTEST_MAIN(AudioPolicyTests)

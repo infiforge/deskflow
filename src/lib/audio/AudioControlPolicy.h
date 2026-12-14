@@ -44,6 +44,29 @@ struct Policy
   }
 };
 
+//! Outcome of a server policy arriving at a client.
+struct PolicyDecision
+{
+  //! Whether the server policy is in force. False when the client declined it.
+  bool accepted = false;
+
+  //! The policy the client runs with after the decision.
+  Policy policy;
+};
+
+//! Decide which policy a client runs after the server sends one.
+/*!
+ * A client that allows server control takes the incoming policy. A client that
+ * does not keeps its own settings, and the server is told so it stops insisting.
+ *
+ * \param incoming The policy the server sent.
+ * \param allowServerControl The client's `audio/allowServerControl` setting.
+ * \param localSettings The policy the client holds from its own settings.
+ * \return The decision, carrying the winning policy with the incoming revision.
+ */
+PolicyDecision
+decidePolicy(const Policy &incoming, bool allowServerControl, const Policy &localSettings);
+
 //! Number of integers used to carry a policy on the wire.
 constexpr int kPolicyParamCount = 2;
 

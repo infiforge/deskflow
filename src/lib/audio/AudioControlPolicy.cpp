@@ -24,6 +24,17 @@ void policyToParams(const Policy &policy, uint32_t params[kPolicyParamCount])
   params[1] = policy.revision;
 }
 
+PolicyDecision decidePolicy(const Policy &incoming, bool allowServerControl, const Policy &localSettings)
+{
+  PolicyDecision decision;
+  decision.accepted = allowServerControl;
+  decision.policy = allowServerControl ? incoming : localSettings;
+  // The revision always comes from the server: the client echoes it so the
+  // server can tell which policy an answer refers to.
+  decision.policy.revision = incoming.revision;
+  return decision;
+}
+
 Policy policyFromParams(const uint32_t *params, int count)
 {
   Policy policy;
