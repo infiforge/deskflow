@@ -145,6 +145,52 @@ the client disconnects, so a dropped connection never leaves a computer silent.
 The `DESKFLOW_AUDIO_*` environment variables override the settings file for a
 single run.
 
+The same switches appear in **Settings** → **Audio**:
+
+- **Only the focused client** or **All connected clients** under
+  **Streaming mode** sets `audio/followFocus`.
+- **Mute this computer's output while it is not sending audio** sets
+  `audio/muteWhenNotRouting`.
+- **Let the server override these audio settings** sets
+  `audio/allowServerControl`.
+
+## Install the build
+
+Audio forwarding needs this build on both ends. A stock Deskflow next to it
+does not: the two cores disagree on the audio messages, and the stock
+graphical user interface also attaches to the same instance over IPC, which
+stops the fork's core.
+
+### Linux
+
+Run the server as a user service so it starts at boot with the desktop session:
+
+```bash
+systemctl --user enable --now deskflow
+```
+
+The unit runs `build/bin/deskflow`, which finds the server configuration in
+`~/.config/Deskflow/deskflow-server.conf`.
+
+### Windows
+
+Install the build in `C:\Program Files\Deskflow` and remove any earlier
+Deskflow first, so only one core owns the port.
+
+1. Uninstall earlier versions from **Settings** → **Apps**.
+2. Copy everything from `build\bin` into `C:\Program Files\Deskflow`. Copy the
+   DLLs and plugins from the same build: this build links the Qt from the
+   vcpkg tree in `build\vcpkg_installed`, and the Qt installer build with the
+   same version number fails to load its platform plugin against it.
+3. Copy each folder under `build\bin\plugins` into
+   `C:\Program Files\Deskflow`, so `platforms`, `imageformats`, and the rest
+   sit directly under the program folder. Qt looks them up there.
+4. Start Deskflow once by hand, confirm the window opens, then add it to
+   autostart: Task Scheduler → **Create Task** → trigger **At log on** →
+   action `C:\Program Files\Deskflow\deskflow.exe` → **Run with highest
+   privileges**. A logon task runs in the user session, where audio capture
+   works; a service runs in session 0, where WASAPI loopback returns silence.
+
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
@@ -154,4 +200,6 @@ single run.
 | Audio stops when the pointer returns to the server | `audio/followFocus` is `true` | Set it to `false` to forward from every client. |
 | Silence on macOS although BlackHole is installed | BlackHole is not in the output path | Set the Multi-Output Device as the sound output. |
 | No endpoints on a Windows desktop | No speaker, headphones, or HDMI connected | Plug in a device, or install VB-CABLE. |
+| `qwindowsd.dll cannot load: The specified procedure could not be found` | Qt DLLs and plugins from a different Qt build than the program | Copy `build\bin` and `build\bin\plugins` over the install folder again. Never run the Qt installer's `windeployqt` on this build. |
+| `failed to connect to server: [10065] ... unreachable host` | The client's network to the server is down, for example dropped Wi-Fi | Reconnect the client's network. Both ends must reach each other on the same subnet or over Tailscale. |
 | The client exits while retrying with no audio device | A long retry period can end the process on Windows | Start Deskflow again after connecting a device. |
