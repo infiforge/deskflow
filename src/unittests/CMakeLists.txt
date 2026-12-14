@@ -68,9 +68,11 @@ add_subdirectory(platform)
 add_subdirectory(server)
 
 # Run the build-time test pass without a visible desktop. On Unix the minimal
-# platform is enough; on Windows the tests need the offscreen platform plus the
-# plugins from the build tree, because a Qt GUI test that cannot find a platform
-# plugin shows a blocking dialog and the post-build step never returns.
+# platform is enough. On Windows a Qt test needs a platform plugin, and without
+# one it shows a modal dialog that never closes, which hangs the post-build
+# step, so prefer the offscreen plugin. vcpkg keeps the Debug plugins in its own
+# tree; when that tree is absent, fall back to the deployed plugins and the
+# desktop platform.
 set(runTestsCommand
   ${CMAKE_CTEST_COMMAND}
   --test-dir "${CMAKE_BINARY_DIR}/src/unittests"
@@ -81,11 +83,18 @@ set(runTestsCommand
 if(UNIX AND NOT APPLE)
   set(qPA_Platform "QT_QPA_PLATFORM=minimal")
 elseif(WIN32)
+  set(qtTestPluginDir "${CMAKE_BINARY_DIR}/vcpkg_installed/x64-windows/debug/Qt6/plugins")
+  if(EXISTS "${qtTestPluginDir}/platforms/qoffscreend.dll")
+    set(qtTestPlatform "offscreen")
+  else()
+    set(qtTestPluginDir "${CMAKE_BINARY_DIR}/bin/plugins")
+    set(qtTestPlatform "windows")
+  endif()
   list(PREPEND
     runTestsCommand
     ${CMAKE_COMMAND} -E env
-    "QT_QPA_PLATFORM=offscreen"
-    "QT_PLUGIN_PATH=${CMAKE_BINARY_DIR}/bin/plugins"
+    "QT_QPA_PLATFORM=${qtTestPlatform}"
+    "QT_PLUGIN_PATH=${qtTestPluginDir}"
   )
 endif()
 

@@ -514,10 +514,14 @@ void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool for
     m_active = dst;
 
     if (m_audioConfig.enabled && m_audioConfig.followFocus && !audioPolicyDeclined(m_active)) {
-      // Audio follows the pointer: only the active client sends audio.
-      sendAudioPolicy(m_active);
-      m_active->audioStart();
-      startAudioReceiver();
+      // Audio follows the pointer: only the active client sends audio. The
+      // primary screen is the server itself, so it neither needs the policy nor
+      // can it send audio; saying so in the log only confuses the reader.
+      if (m_active != m_primaryClient) {
+        sendAudioPolicy(m_active);
+        m_active->audioStart();
+        startAudioReceiver();
+      }
     }
 
     // increment enter sequence number
