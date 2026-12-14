@@ -190,6 +190,12 @@ Deskflow first, so only one core owns the port.
    action `C:\Program Files\Deskflow\deskflow.exe` → **Run with highest
    privileges**. A logon task runs in the user session, where audio capture
    works; a service runs in session 0, where WASAPI loopback returns silence.
+5. Keep the core in desktop mode. In `%APPDATA%\Deskflow\Deskflow.conf`,
+   `[core] processMode` must be `1` (desktop), not `0` (service). Service mode
+   asks `deskflow-daemon` to run the core, and this install does not register
+   that daemon as a Windows service, so the window opens with a **Background
+   service offline** dialog and no core starts. Choosing **Disable** in that
+   dialog writes desktop mode back for you.
 
 ## Troubleshooting
 
@@ -203,3 +209,5 @@ Deskflow first, so only one core owns the port.
 | `qwindowsd.dll cannot load: The specified procedure could not be found` | Qt DLLs and plugins from a different Qt build than the program | Copy `build\bin` and `build\bin\plugins` over the install folder again. Never run the Qt installer's `windeployqt` on this build. |
 | `failed to connect to server: [10065] ... unreachable host` | The client's network to the server is down, for example dropped Wi-Fi | Reconnect the client's network. Both ends must reach each other on the same subnet or over Tailscale. |
 | The client exits while retrying with no audio device | A long retry period can end the process on Windows | Start Deskflow again after connecting a device. |
+| **Background service offline** dialog and no core process | `[core] processMode=0` (service) with no `deskflow-daemon` service installed | Set `processMode=1` in `Deskflow.conf`, or choose **Disable** in the dialog. |
+| Deskflow stops starting its core after it was closed | Auto-start records whether the core was running when the window closed | Start the core again from the window, or set `gui/startCoreWithGui=true`. |
