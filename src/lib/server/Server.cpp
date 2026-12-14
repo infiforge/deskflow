@@ -287,7 +287,7 @@ void Server::adoptClient(BaseClientProxy *client)
   // Audio start must follow the handshake: the client only installs its normal
   // message parser after it receives the options above. Sending CAUD earlier
   // makes older and patched clients reject it as an invalid handshake message.
-  if (m_audioConfig.enabled && !m_audioConfig.followFocus) {
+  if (m_audioConfig.enabled && !m_audioConfig.followFocus && !audioPolicyDeclined(client)) {
     client->audioStart();
     startAudioReceiver();
   }
@@ -502,7 +502,7 @@ void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool for
     }
 #endif
 
-    if (m_audioConfig.enabled && m_audioConfig.followFocus) {
+    if (m_audioConfig.enabled && m_audioConfig.followFocus && !audioPolicyDeclined(m_active)) {
       // Stop audio from the computer we just left.
       m_active->audioStop();
       if (m_audioReceiver != nullptr) {
@@ -513,7 +513,7 @@ void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool for
     // cut over
     m_active = dst;
 
-    if (m_audioConfig.enabled && m_audioConfig.followFocus) {
+    if (m_audioConfig.enabled && m_audioConfig.followFocus && !audioPolicyDeclined(m_active)) {
       // Audio follows the pointer: only the active client sends audio.
       sendAudioPolicy(m_active);
       m_active->audioStart();
@@ -1112,9 +1112,21 @@ void Server::sendOptions(BaseClientProxy *client) const
   client->setOptions(optionsList);
 }
 
+bool Server::audioPolicyDeclined(const BaseClientProxy *client) const
+{
+  return client != nullptr && m_audioPolicyDeclined.find(getName(client)) != m_audioPolicyDeclined.end();
+}
+
 void Server::sendAudioPolicy(BaseClientProxy *client)
 {
   if (client == nullptr || !m_audioConfig.enabled) {
+    return;
+  }
+
+  if (audioPolicyDeclined(client)) {
+    // The client asked to keep its own audio settings. Repeating the policy
+    // would only be ignored again.
+    LOG_DEBUG("not resending the audio policy to \"%s\": the client declined it", getName(client).c_str());
     return;
   }
 
@@ -1147,12 +1159,28 @@ void Server::sendAudioPolicy(BaseClientProxy *client)
 void Server::onAudioPolicyResponse(const std::string &clientName, bool accepted, uint32_t revision)
 {
   if (accepted) {
+    m_audioPolicyDeclined.erase(clientName);
     LOG_INFO("client \"%s\" accepted audio policy revision %u", clientName.c_str(), revision);
-  } else {
-    LOG_INFO(
-        "client \"%s\" declined audio policy revision %u and keeps its own audio settings",
-        clientName.c_str(), revision
-    );
+    return;
+  }
+
+  m_audioPolicyDeclined.insert(clientName);
+  LOG_INFO(
+      "client \"%s\" declined audio policy revision %u and keeps its own audio settings", clientName.c_str(),
+      revision
+  );
+
+  // Respect the refusal: stop forcing this client to capture audio. Its own
+  // settings decide from now on, and the server only plays what it receives.
+  BaseClientProxy *declined = nullptr;
+  for (const auto &[name, proxy] : m_clients) {
+    if (name == clientName) {
+      declined = proxy;
+      break;
+    }
+  }
+  if (declined != nullptr) {
+    declined->audioStop();
   }
 }
 

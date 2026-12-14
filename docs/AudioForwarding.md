@@ -103,6 +103,26 @@ When no loopback device exists, the client logs the reason and the available
 input devices, then retries every two seconds. Audio starts on its own once a
 device appears; you do not need to restart Deskflow.
 
+## Server control
+
+The server decides which client forwards audio. When a client connects, and
+again whenever the pointer moves to a client, the server sends the client its
+audio policy: whether forwarding is on, whether only the focused client should
+forward, and whether the client should mute its own output while it is not
+forwarding.
+
+A client obeys the policy, but it keeps the last word. If the client has
+`audio/allowServerControl` set to `false`, or if it refuses the policy for any
+other reason, it answers with a decline. The server then records the decline,
+stops sending the policy to that client for the session, and stops the audio
+stream so its own playback does not sit idle. The client keeps its own settings.
+This way a shared or borrowed computer cannot be made to broadcast its audio.
+
+When `audio/muteWhenNotRouting` is `true`, the client mutes its output device
+while the pointer is elsewhere, so the room hears only the computer whose audio
+is being forwarded. The mute is removed when forwarding starts again, and when
+the client disconnects, so a dropped connection never leaves a computer silent.
+
 ## Settings
 
 | Setting | Default | Effect |
@@ -113,6 +133,8 @@ device appears; you do not need to restart Deskflow.
 | `audio/playbackDevice` | empty | Output device on the server. Empty uses the default. |
 | `audio/bitrate` | `64000` | Opus bitrate in bits per second. |
 | `audio/followFocus` | `true` | When true, only the focused client forwards audio. |
+| `audio/muteWhenNotRouting` | `false` | Mutes the client output while that client is not forwarding audio. |
+| `audio/allowServerControl` | `true` | Lets the server turn forwarding on or off on this client. |
 | `audio/muteMode` | `off` | `apps` mutes other server apps; `output` mutes the server output device. |
 | `audio/streamVolume` | `100` | Gain applied to forwarded audio, 0-100. |
 | `audio/streamBalance` | `0` | Stereo balance of forwarded audio, -100 to 100. |

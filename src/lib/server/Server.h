@@ -323,6 +323,8 @@ private:
   void sendOptions(BaseClientProxy *client) const;
   //! Push the current audio policy to one client.
   void sendAudioPolicy(BaseClientProxy *client);
+  //! True when a client answered the policy by declining server control.
+  bool audioPolicyDeclined(const BaseClientProxy *client) const;
 
   // process options from configuration
   void processOptions();
@@ -430,6 +432,7 @@ private:
   std::string m_audioSource;
   deskflow::audio::Policy m_audioPolicy;
   uint32_t m_audioPolicyRevision = 0;
+  std::set<std::string> m_audioPolicyDeclined;
   size_t m_maximumClipboardSize = INT_MAX;
   ClientListener *m_clientListener = nullptr;
   Stopwatch m_switchTwoTapTimer;

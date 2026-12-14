@@ -145,10 +145,11 @@ void Client::handleAudioPolicy(uint32_t flags, uint32_t revision)
 
 void Client::updateAudioOutputMute()
 {
-  // Only mute while this client is connected and is not the audio source. A
-  // disconnect has to leave the user's own audio audible.
-  const bool shouldMute =
-      m_audioConfig.muteWhenNotRouting && !m_audioRouting && m_active && m_stream != nullptr;
+  // Only mute while this client is connected and is not the audio source. The
+  // client stays muted while the pointer is on another computer, so the rule
+  // must not depend on this computer being the active screen. A disconnect
+  // always restores the user's own audio.
+  const bool shouldMute = m_audioConfig.muteWhenNotRouting && !m_audioRouting && m_stream != nullptr;
   setAudioOutputMuted(shouldMute);
 }
 
@@ -672,6 +673,8 @@ void Client::cleanupStream()
 {
   delete m_stream;
   m_stream = nullptr;
+  // A dropped connection must never leave this computer muted.
+  updateAudioOutputMute();
 }
 
 void Client::handleConnected()
