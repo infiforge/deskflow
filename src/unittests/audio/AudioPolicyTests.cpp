@@ -6,7 +6,7 @@
 
 #include "AudioPolicyTests.h"
 
-#include "audio/AudioPolicy.h"
+#include "audio/AudioControlPolicy.h"
 
 #include <QtTest/QtTest>
 

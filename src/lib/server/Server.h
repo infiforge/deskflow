@@ -9,7 +9,7 @@
 #pragma once
 
 #include "audio/AudioConfig.h"
-#include "audio/AudioPolicy.h"
+#include "audio/AudioControlPolicy.h"
 #include "audio/AudioReceiver.h"
 #include "audio/SystemAudioControl.h"
 #include "base/Event.h"

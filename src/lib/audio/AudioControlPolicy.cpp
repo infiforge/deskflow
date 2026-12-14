@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
-#include "AudioPolicy.h"
+#include "AudioControlPolicy.h"
 
 namespace deskflow::audio {
 
